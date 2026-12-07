@@ -586,3 +586,5 @@ td.table-message { text-align: center; line-height: 1.9; padding: 22px 8px; }
 .bump-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 .footer-legal { padding-bottom: 24px; font-size: 12px; line-height: 1.7; color: var(--text2); }
 .footer-legal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+/* Plan buttons that can't be bought (your plan, lower plans): plain and quiet, never the blue call to action. */
+#tiers .button:disabled { background: transparent; color: var(--text2); border: 1px solid var(--border); box-shadow: none; opacity: 1; cursor: default; }
