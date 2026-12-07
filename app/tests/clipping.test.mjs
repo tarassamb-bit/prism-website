@@ -257,6 +257,7 @@ test('account deletion cannot continue under a new account after video cleanup',
     accountToken: () => async () => { if (state.session.user.id !== 'first') throw new DOMException('Account changed', 'AbortError'); return 'fixture-only'; },
     removeAllVideos: () => gate.promise,
     db: () => ({ rpc: () => { rpcCalls++; } }), store: { deleteOwner: async () => deleted++ },
+    fetch: async () => ({ ok: false, status: 404, json: async () => ({}) }), // no plan to cancel
   });
   vm.runInContext(section('async function removeAccount(', '\n/** Emails a link'), context);
   const work = context.removeAccount(state.session.user);
@@ -265,6 +266,23 @@ test('account deletion cannot continue under a new account after video cleanup',
   await work;
   assert.equal(rpcCalls, 0);
   assert.equal(deleted, 0);
+});
+
+test('account deletion stops when the plan cannot be cancelled, so WayForPay never charges a deleted account', async () => {
+  let videos = 0, rpcCalls = 0;
+  const notes = [];
+  const state = { session: { user: { id: 'first', email: 'fixture@example.test' } } };
+  const context = vm.createContext({
+    state, userId: () => state.session?.user.id, DOMException, $: () => ({ set textContent(text) { notes.push(text); } }),
+    accountToken: () => async () => 'fixture-only', removeAllVideos: async () => { videos++; },
+    db: () => ({ rpc: () => { rpcCalls++; } }), store: { deleteOwner: async () => {} },
+    fetch: async () => ({ ok: false, status: 502, json: async () => ({ error: 'WayForPay didn’t respond.' }) }),
+  });
+  vm.runInContext(section('async function removeAccount(', '\n/** Emails a link'), context);
+  await context.removeAccount(state.session.user);
+  assert.equal(videos, 0);
+  assert.equal(rpcCalls, 0);
+  assert.match(notes.at(-1), /plan couldn't be cancelled/);
 });
 
 test('an import completing after an account switch cannot render the old create flow', async () => {

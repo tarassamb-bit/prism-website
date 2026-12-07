@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  // Paddle's checkout follows the page's theme: light or dark, the person's choice first, then their system's.
-  const prismTheme = () => (document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  // Payments go through WayForPay's payment page: the server prices the order and signs it (api/pay.js), this page only sends
+  // the buyer there. WayForPay sends them back to /api/pay?action=return, which opens the app.
 
   const grid = document.getElementById('tiers');
   const status = document.getElementById('pricing-status');
@@ -15,12 +15,9 @@
     return;
   }
 
-  const ACTIVE = ['active', 'trialing', 'past_due', 'paused'];
-  let paddle = null;
   let user = null;
   let hasPlan = false;
-  let currentPrice = null; // the active plan's price, so its card says "Your plan" and the others offer a switch
-  let finishing = false;
+  let currentTier = null; // the account's plan (tier1, creator, studio), so its card says "Your plan" and the others offer a switch
   let opening = false;
 
   function say(message, kind = 'info') {
@@ -47,7 +44,6 @@
     for (const feature of tier.features) list.append(el('li', '', feature));
     const button = el('button', tier.badge ? 'button button-primary' : 'button button-secondary', 'Subscribe');
     button.type = 'button';
-    button.disabled = true;
     button.addEventListener('click', () => void subscribe(tier));
     card.append(top, el('p', '', tier.description), price);
     if (tier.trialLabel) card.append(el('p', 'card-eyebrow', tier.trialLabel.toUpperCase()));
@@ -60,26 +56,27 @@
     for (const { button } of cards) {
       button.textContent = !user ? 'Sign in to subscribe' : hasPlan ? 'Switch to this plan' : 'Subscribe';
     }
-    for (const { tier, button } of cards) if (hasPlan && tier.priceId === currentPrice) button.textContent = 'Your plan';
-    // A lower plan can't be switched to from here (the server refuses it too).
-    const rank = (priceId) => tiers.findIndex((t) => t.priceId === priceId);
+    // Your own plan and the lower ones can't be bought from here (the server refuses them too).
+    const rank = (id) => tiers.findIndex((t) => t.id === id);
     for (const { tier, button } of cards) {
-      if (hasPlan && currentPrice && rank(tier.priceId) < rank(currentPrice)) { button.disabled = true; button.textContent = 'Lower plan: at renewal'; }
+      if (!hasPlan || !currentTier) continue;
+      if (tier.id === currentTier) { button.disabled = true; button.textContent = 'Your plan'; }
+      else if (rank(tier.id) < rank(currentTier)) { button.disabled = true; button.textContent = 'Lower than your plan'; }
     }
   }
 
-  // One plan per account: a second checkout would start a second subscription.
+  // The account's plan, as the server decides it (my_plan: Free when there is none).
   async function checkPlan() {
     if (!db || !user) return false;
-    const { data, error } = await db.from('subscriptions').select('id,price_id').in('status', ACTIVE).limit(1);
+    const { data, error } = await db.rpc('my_plan');
     if (error) throw error;
-    if (!Array.isArray(data)) throw new Error('The server returned an unexpected plan response.');
-    currentPrice = data[0]?.price_id ?? null;
-    return data.length > 0;
+    const tier = Array.isArray(data) ? data[0]?.tier : data?.tier;
+    currentTier = tiers.some((t) => t.id === tier) ? tier : null;
+    return currentTier !== null;
   }
 
   async function subscribe(tier) {
-    if (!paddle || opening || finishing) return;
+    if (opening) return;
     opening = true;
     for (const { button } of cards) button.disabled = true;
     try {
@@ -118,39 +115,33 @@
         location.href = '/app/settings/plans';
         return;
       }
-      paddle.Checkout.open({
-        items: [{ priceId: tier.priceId, quantity: 1 }, ...(withPack ? [{ priceId: pack.priceId, quantity: 1 }] : [])],
-        customer: user.email ? { email: user.email } : undefined,
-        customData: { supabase_user_id: user.id },
-        settings: { displayMode: 'overlay', variant: 'one-page', theme: prismTheme() },
-      });
+      await pay({ kind: 'plan', tier: tier.id, withPack });
     } catch (error) {
       say(`Couldn’t open checkout. ${error.message || 'Please try again.'}`, 'error');
     } finally {
       opening = false;
-      for (const { button } of cards) button.disabled = finishing;
+      for (const { button } of cards) button.disabled = false;
+      label();
     }
   }
 
-  /** An active plan is changed in place (Paddle prorates it), never bought a second time. */
+  /** An upgrade is paid in full today and starts a new month; the old plan's monthly charge stops once it's paid. */
   async function switchPlan(tier) {
-    if (tier.priceId === currentPrice) { say(`You’re already on ${tier.name}.`); return; }
-    if (tiers.findIndex((t) => t.priceId === tier.priceId) < tiers.findIndex((t) => t.priceId === currentPrice)) {
+    if (tier.id === currentTier) { say(`You’re already on ${tier.name}.`); return; }
+    if (tiers.findIndex((t) => t.id === tier.id) < tiers.findIndex((t) => t.id === currentTier)) {
       say('You can only switch to a higher plan. To go lower, cancel and subscribe to the lower plan when your current one ends.', 'error'); return;
     }
-    if (!confirm(`Switch to ${tier.name}? Paddle charges or credits the difference for the rest of this month right away; your renewal date stays the same.`)) return;
-    say(`Switching to ${tier.name}…`);
-    const token = (await db.auth.getSession())?.data?.session?.access_token;
-    const response = await fetch(`/api/billing?action=change&price_id=${encodeURIComponent(tier.priceId)}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
-    const body = await response?.json().catch(() => ({}));
-    if (!response?.ok) { say(body?.error || 'Couldn’t change your plan. Please try again.', 'error'); return; }
-    say(`You’re on ${tier.name} now.`);
-    location.href = '/app/settings/plans';
+    if (!confirm(`Switch to ${tier.name}? You pay ${tier.price} now and a new monthly period starts today. Your current plan’s monthly charge stops.`)) return;
+    await pay({ kind: 'plan', tier: tier.id });
   }
+
+  // Packs count for the calendar month they're bought in (usage starts again on the 1st): say until when, and ask late in the month.
+  const monthEnd = () => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth() + 1, 0); };
+  const until = () => monthEnd().toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+  const daysLeft = () => monthEnd().getDate() - new Date().getDate() + 1;
 
   // The add-on, offered once before checkout: true to add it, false without it, null when the person closes the box.
   const pack = window.PRISM_PACK;
-  let packPrice = '';
   function offerPack(tier) {
     if (!pack) return Promise.resolve(false);
     return new Promise((resolve) => {
@@ -160,8 +151,8 @@
           <p class="card-eyebrow">ONE MORE THING</p>
           <h3>Need more minutes this month?</h3>
           <label class="bump-option"><input type="checkbox" name="pack">
-            <span><strong>Add ${pack.minutes} extra video minutes${packPrice ? ` for ${packPrice}` : ''}</strong>
-            <span class="muted">On top of ${tier.name}, for this month. Paid once, no subscription.</span></span></label>
+            <span><strong>Add ${pack.minutes} extra video minutes for ${pack.price}</strong>
+            <span class="muted">On top of ${tier.name}, until ${until()}. Paid once, no subscription.</span></span></label>
           <div class="bump-actions"><button class="button button-secondary" value="cancel" type="submit">Back</button>
             <button class="button button-primary" value="go" type="submit">Continue to checkout</button></div>
         </form>`;
@@ -175,70 +166,35 @@
     });
   }
 
-  // Saves the purchase to the account straight away instead of waiting for Paddle's webhook,
-  // so the dashboard shows it at once (and on localhost, where webhooks can't arrive).
-  async function recordPurchase(transactionId) {
-    if (!db || !transactionId) return;
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      const { data } = await db.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) return;
-      const response = await fetch(`/api/billing?action=sync&transaction_id=${encodeURIComponent(transactionId)}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      // 202: Paddle hasn't attached the subscription yet. Anything else is final; the webhook covers failures.
-      if (response.status !== 202) return;
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+  /** Asks the server for a signed order, then sends the browser to WayForPay's payment page with it. */
+  async function pay(order) {
+    say('Opening the secure payment page…');
+    const token = (await db?.auth.getSession())?.data?.session?.access_token;
+    const response = await fetch('/api/pay?action=checkout', {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(order),
+    }).catch(() => null);
+    const body = await response?.json().catch(() => ({}));
+    if (!response?.ok || !body?.url) { say(body?.error || 'Couldn’t open the payment page. Please try again.', 'error'); return; }
+    const form = document.createElement('form');
+    Object.assign(form, { method: 'POST', action: body.url, acceptCharset: 'utf-8' });
+    form.hidden = true;
+    for (const [name, value] of Object.entries(body.fields)) {
+      for (const item of Array.isArray(value) ? value : [value]) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value: String(item) }));
     }
-  }
-
-  function onCheckoutEvent(event) {
-    if (event?.name !== 'checkout.completed' || finishing) return;
-    finishing = true;
-    recordPurchase(event.data?.transaction_id)
-      .catch((error) => console.error(error))
-      .finally(() => location.assign(new URLSearchParams(location.search).get('pack') === 'live' ? '/app/live' : new URLSearchParams(location.search).has('pack') ? '/app/settings/usage' : '/app'));
+    document.body.append(form);
+    form.submit();
   }
 
   async function start() {
-    const response = await fetch('/api/paddle-config', { cache: 'no-store' });
-    const config = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(config.error || `The pricing service answered ${response.status}.`);
-    if (typeof window.Paddle?.Initialize !== 'function') {
-      throw new Error('The payment script didn’t load. If you use a content blocker, allow cdn.paddle.com.');
-    }
-
-    if (config.environment === 'sandbox') window.Paddle.Environment.set('sandbox');
-    const customer = (await Promise.resolve(db?.from('subscriptions').select('customer_id').order('event_at', { ascending: false }).limit(1).maybeSingle()).catch(() => null))?.data?.customer_id;
-    // Paddle Retain knows the person by their Paddle customer ID (never our own ID or their email).
-    window.Paddle.Initialize({ token: config.token, eventCallback: onCheckoutEvent, ...(customer && { pwCustomer: { id: customer } }) });
-    paddle = window.Paddle;
-
     user = (await db?.auth.getSession().catch(() => null))?.data?.session?.user ?? null;
     hasPlan = await checkPlan();
-
-    // shortcut: while the payment account isn't live its price IDs don't resolve; keep the page's prices, buttons stay off. Remove once payments are active.
-    const preview = await paddle.PricePreview({
-      items: [...tiers.map((tier) => ({ priceId: tier.priceId, quantity: 1 })), ...(pack ? [{ priceId: pack.priceId, quantity: 1 }] : [])],
-      ...(config.country && { address: { countryCode: config.country } }),
-    }).catch((error) => { console.error(error); return null; });
-    if (!preview) {
-      for (const { tier, price, per } of cards) { price.textContent = tier.price ?? '—'; price.append(per); }
-      say('Online payment is being set up. Paid plans open soon; the Free plan works now.', 'info');
-      return;
-    }
-    const totals = new Map(preview.data.details.lineItems.map((item) => [item.price.id, item.formattedTotals.total]));
-    if (pack) packPrice = totals.get(pack.priceId) ?? '';
-    for (const { tier, price, per, button } of cards) {
-      price.textContent = totals.get(tier.priceId) ?? tier.price ?? '—';
-      price.append(per);
-      button.disabled = false;
-    }
+    for (const { price, per } of cards) price.append(per);
     label();
     say('');
     // /pricing?pack=minutes or ?pack=live (from the app, when minutes or Live hours run out): straight to that pack's checkout.
     const wanted = new URLSearchParams(location.search).get('pack');
+    // Back from WayForPay's page must not start the purchase again.
+    if (wanted) history.replaceState(null, '', '/pricing');
     if (wanted) await buyPack(wanted === 'live' ? 'live' : 'minutes');
   }
 
@@ -256,19 +212,13 @@
       return;
     }
     user = latestUser;
-    say(kind === 'live' ? `Buying ${chosen.hours} extra Live hours for this month.` : `Buying ${chosen.minutes} extra video minutes for this month${packPrice ? ` (${packPrice})` : ''}.`);
-    paddle.Checkout.open({
-      items: [{ priceId: chosen.priceId, quantity: 1 }],
-      customer: user.email ? { email: user.email } : undefined,
-      customData: { supabase_user_id: user.id },
-      settings: { displayMode: 'overlay', variant: 'one-page', theme: prismTheme() },
-    });
+    const what = kind === 'live' ? `${chosen.hours} extra Live hours` : `${chosen.minutes} extra video minutes`;
+    if (daysLeft() <= 7 && !confirm(`${what} count until the end of this month: ${until()}, ${daysLeft() === 1 ? 'today only' : `${daysLeft()} days`}. Buy now for ${chosen.price}?`)) return;
+    await pay({ kind });
   }
 
-  say('Loading prices for your country…');
   start().catch((error) => {
     console.error(error);
-    const detail = error?.error?.detail || error?.message || String(error);
-    say(`Prices couldn’t load. ${detail} Refresh the page to try again.`, 'error');
+    say(`Your plan couldn’t load. ${error?.message || ''} Refresh the page to try again.`, 'error');
   });
 })();

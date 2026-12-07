@@ -1,4 +1,4 @@
-// Checkout regressions against the real browser script, with disposable DOM and service doubles.
+// Checkout regressions against the real browser script (pricing.js), with a fake page and fake services.
 // Run: node UI/pricing-check.js
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,159 +9,143 @@ class Element {
   events = {};
   dataset = {};
   disabled = false;
+  hidden = false;
   textContent = '';
   append(...children) { this.children.push(...children); }
   setAttribute() {}
   addEventListener(name, callback) { this.events[name] = callback; }
 }
 
-const settle = () => new Promise((resolve) => setImmediate(resolve));
+const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); };
+const script = fs.readFileSync(`${__dirname}/pricing.js`, 'utf8');
+const TIERS = [{ id: 'tier1', priceId: 'wfp_tier1', name: 'Tier 1', price: '€9.00', features: [] },
+  { id: 'creator', priceId: 'wfp_creator', name: 'Creator', price: '€25.00', features: [], badge: 'Most popular' },
+  { id: 'studio', priceId: 'wfp_studio', name: 'Studio', price: '€99.00', features: [] }];
 
-(async () => {
-  const grid = new Element();
-  const status = new Element();
-  const location = { href: '', assign(url) { this.href = url; } };
-  let planResult = { data: [], error: null };
-  let planCalls = 0;
-  const checkouts = [];
-  let sessionUser = { id: 'user-1', email: 'creator@example.com' };
+/** One page load. `plan`: the account's active plan price id, or null; `user`: the signed-in account, or null. */
+function page({ user = { id: 'user-1', email: 'a@b.c' }, plan = null, search = '', confirmAnswer = true, packChoice = 'go' } = {}) {
+  const grid = new Element(), status = new Element(), location = { href: '', search };
+  const requests = [], forms = [];
+  const state = { user, plan, packChoice };
   const db = {
-    auth: { getSession: async () => ({ data: { session: sessionUser ? { user: sessionUser } : null } }) },
-    from: () => ({ select: () => ({
-      in: () => ({ limit: () => { planCalls++; return Promise.resolve(planResult); } }),
-      order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null }) }) }),
-    }) }),
+    auth: { getSession: async () => ({ data: { session: state.user ? { user: state.user, access_token: 'token' } : null } }) },
+    rpc: async (name) => (name === 'my_plan' ? { data: [{ tier: state.plan ? state.plan.replace('wfp_', '') : 'free' }], error: null } : { data: null, error: new Error(name) }),
   };
-  const window = {
-    prismDb: db,
-    PRISM_BILLING_ENABLED: true,
-    PRISM_TIERS: [{ name: 'Creator', priceId: 'pri_test', features: [] }],
-    Paddle: {
-      Initialize() {}, Environment: { set() {} },
-      PricePreview: async () => ({ data: { details: { lineItems: [{ price: { id: 'pri_test' }, formattedTotals: { total: '$10' } }] } } }),
-      Checkout: { open: (options) => checkouts.push(options) },
+  const document = {
+    documentElement: { dataset: {} },
+    getElementById: (id) => (id === 'tiers' ? grid : status),
+    body: { append: (node) => { if (node.tagName === 'dialog') state.dialog = node; else forms.push(node); } },
+    createElement: (tag) => {
+      const node = new Element();
+      node.tagName = tag;
+      if (tag === 'form') node.submit = () => { node.submitted = true; };
+      if (tag === 'dialog') {
+        node.showModal = () => queueMicrotask(() => { node.returnValue = state.packChoice; node.events.close(); });
+        node.remove = () => {};
+        node.querySelector = () => ({ checked: true });
+      }
+      return node;
     },
   };
-  const document = { documentElement: { dataset: {} }, getElementById: (id) => id === 'tiers' ? grid : status, createElement: () => new Element() };
-  vm.runInNewContext(fs.readFileSync(`${__dirname}/pricing.js`, 'utf8'), {
-    window, document, location, console, setTimeout, URLSearchParams, confirm: () => false, matchMedia: () => ({ matches: false }),
-    fetch: async () => ({ ok: true, json: async () => ({ environment: 'sandbox', token: 'test_public' }) }),
+  const fetch = async (url, init) => {
+    requests.push({ url, body: JSON.parse(init.body) });
+    return { ok: true, json: async () => ({ url: 'https://secure.wayforpay.com/pay', fields: { orderReference: 'relio-plan-x', 'productName[]': ['A', 'B'] } }) };
+  };
+  vm.runInNewContext(script, {
+    window: { PRISM_BILLING_ENABLED: true, PRISM_TIERS: TIERS, PRISM_PACK: { minutes: 100, price: '€5.00' }, PRISM_LIVE_PACK: { hours: 10, price: '€3.00' }, prismDb: db },
+    document, location, console, setTimeout, URLSearchParams, queueMicrotask, fetch, confirm: () => confirmAnswer,
+    history: { replaceState: (_, __, url) => { state.replaced = url; } },
   });
-  await settle();
-  const button = grid.children[0].children.at(-1);
-  assert.equal(button.disabled, false, 'checkout becomes available after prices and plan load');
+  const button = (name) => grid.children.find((card) => card.children[0].children[0].textContent === name).children.at(-1);
+  return { grid, status, location, requests, forms, state, button };
+}
 
-  planResult = { data: null, error: new Error('Plan service unavailable') };
-  button.events.click();
-  await settle();
-  assert.equal(checkouts.length, 0, 'a failed plan check cannot create a duplicate paid plan');
-  assert.match(status.textContent, /Plan service unavailable/);
-  assert.equal(button.disabled, false, 'a failed attempt can be retried');
-
-  let resolvePlan;
-  planResult = new Promise((resolve) => { resolvePlan = resolve; });
-  const before = planCalls;
-  button.events.click();
-  button.events.click();
-  await settle();
-  assert.equal(planCalls, before + 1, 'repeated clicks share one pending checkout attempt');
-  assert.equal(button.disabled, true);
-  resolvePlan({ data: [], error: null });
-  await settle();
-  assert.equal(checkouts.length, 1);
-  assert.equal(checkouts[0].customData.supabase_user_id, 'user-1');
-
-  planResult = { data: [{ id: 'sub_existing' }], error: null };
-  button.events.click();
-  await settle();
-  assert.equal(checkouts.length, 1, 'an existing subscription is switched in place, never bought again');
-  assert.equal(location.href, '', 'declining the switch stays on the page');
-  sessionUser = null;
-  button.events.click();
-  await settle();
-  assert.equal(checkouts.length, 1, 'signing out in another tab must prevent a stale-user checkout');
-  assert.equal(location.href, '/login?next=/pricing');
-
-  // Account and plan can change while the add-on dialog is open in this tab.
-  for (const change of ['account', 'plan']) {
-    const packGrid = new Element(), packStatus = new Element(), opened = [];
-    let selectedUser = { id: 'user-1', email: 'one@example.com' }, existingPlan = false, dialog;
-    const packDb = {
-      auth: { getSession: async () => ({ data: { session: { user: selectedUser } } }) },
-      from: () => ({ select: () => ({
-        in: () => ({ limit: async () => ({ data: existingPlan ? [{ id: 'existing' }] : [], error: null }) }),
-        order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null }) }) }),
-      }) }),
-    };
-    const packLocation = { href: '', search: '' };
-    const packDocument = {
-      documentElement: { dataset: { theme: 'dark' } },
-      getElementById: (id) => id === 'tiers' ? packGrid : packStatus,
-      body: { append: (node) => { dialog = node; } },
-      createElement: (tag) => {
-        const node = new Element();
-        if (tag === 'dialog') { node.showModal = () => {}; node.remove = () => {}; node.querySelector = () => ({ checked: false }); }
-        return node;
-      },
-    };
-    const packWindow = { ...window, prismDb: packDb, PRISM_PACK: { priceId: 'pack', minutes: 100 },
-      Paddle: { ...window.Paddle, Checkout: { open: (options) => opened.push(options) } } };
-    vm.runInNewContext(fs.readFileSync(`${__dirname}/pricing.js`, 'utf8'), {
-      window: packWindow, document: packDocument, location: packLocation, console, setTimeout, URLSearchParams,
-      fetch: async () => ({ ok: true, json: async () => ({ environment: 'sandbox', token: 'test_public' }) }),
-    });
-    await settle();
-    packGrid.children[0].children.at(-1).events.click();
-    await settle();
-    assert.ok(dialog, 'the add-on dialog is open');
-    if (change === 'account') selectedUser = { id: 'user-2', email: 'two@example.com' };
-    else existingPlan = true;
-    dialog.returnValue = 'go';
-    dialog.events.close();
-    await settle();
-    assert.equal(opened.length, 0, `${change} change must prevent an outdated checkout`);
-    if (change === 'account') assert.match(packStatus.textContent, /account changed/i);
-    else assert.equal(packLocation.href, '/app/settings/plans');
-  }
-
+(async () => {
+  // Prices are in the page at once, with no payment service needed to show them.
   {
-    const packGrid = new Element(), packStatus = new Element(), opened = [];
-    let selectedUser = { id: 'user-1' }, finishPreview;
-    const packDb = {
-      auth: { getSession: async () => ({ data: { session: { user: selectedUser } } }) },
-      from: () => ({ select: () => ({
-        in: () => ({ limit: async () => ({ data: [], error: null }) }),
-        order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null }) }) }),
-      }) }),
-    };
-    const packWindow = { ...window, prismDb: packDb, PRISM_PACK: { priceId: 'pack', minutes: 100 }, Paddle: {
-      ...window.Paddle, PricePreview: () => new Promise((resolve) => { finishPreview = resolve; }),
-      Checkout: { open: (options) => opened.push(options) },
-    } };
-    vm.runInNewContext(fs.readFileSync(`${__dirname}/pricing.js`, 'utf8'), {
-      window: packWindow, document: { documentElement: { dataset: { theme: 'dark' } }, getElementById: (id) => id === 'tiers' ? packGrid : packStatus, createElement: () => new Element() },
-      location: { href: '', search: '?pack=minutes' }, console, setTimeout, URLSearchParams,
-      fetch: async () => ({ ok: true, json: async () => ({ environment: 'sandbox', token: 'test_public' }) }),
-    });
+    const p = page();
     await settle();
-    selectedUser = { id: 'user-2' };
-    finishPreview({ data: { details: { lineItems: [] } } });
-    await settle();
-    assert.equal(opened.length, 0, 'pack checkout must not open for an account changed while prices load');
-    assert.match(packStatus.textContent, /account changed/i);
+    assert.equal(p.grid.children.length, 3);
+    assert.equal(p.grid.children[1].children[2].textContent, '€25.00');
+    assert.equal(p.button('Creator').textContent, 'Subscribe');
+    assert.equal(p.button('Creator').disabled, false);
   }
 
-  const disabledGrid = new Element();
-  const disabledStatus = new Element();
-  let requestedConfig = false;
-  vm.runInNewContext(fs.readFileSync(`${__dirname}/pricing.js`, 'utf8'), {
-    window: { ...window, PRISM_BILLING_ENABLED: false },
-    document: { getElementById: (id) => id === 'tiers' ? disabledGrid : disabledStatus, createElement: () => new Element() },
-    location, console, setTimeout,
-    fetch: async () => { requestedConfig = true; throw new Error('Checkout must stay unavailable'); },
-  });
-  assert.equal(requestedConfig, false, 'disabled billing must not initialize checkout');
-  assert.equal(disabledGrid.children.length, 0, 'disabled billing must not display plan cards');
-  assert.match(disabledStatus.textContent, /Paid plans are not available yet/);
-  console.log('pricing-check: disabled billing, checkout errors, retries, repeated clicks, existing plans and sign-out passed');
+  // Subscribing: the server prices and signs the order; the page only posts the signed fields to WayForPay.
+  {
+    const p = page();
+    await settle();
+    p.button('Creator').events.click();
+    await settle();
+    assert.deepEqual(p.requests.map((r) => [r.url, r.body]), [['/api/pay?action=checkout', { kind: 'plan', tier: 'creator', withPack: true }]]);
+    const form = p.forms[0];
+    assert.equal(form.action, 'https://secure.wayforpay.com/pay');
+    assert.equal(form.method, 'POST');
+    assert.ok(form.submitted);
+    assert.deepEqual(form.children.map((input) => [input.name, input.value]), [['orderReference', 'relio-plan-x'], ['productName[]', 'A'], ['productName[]', 'B']], 'list fields are sent once per item');
+  }
+
+  // Closing the add-on box doesn't start a payment.
+  {
+    const p = page({ packChoice: 'cancel' });
+    await settle();
+    p.button('Tier 1').events.click();
+    await settle();
+    assert.equal(p.requests.length, 0);
+  }
+
+  // Signed out: to sign-in, then back.
+  {
+    const p = page({ user: null });
+    await settle();
+    assert.equal(p.button('Studio').textContent, 'Sign in to subscribe');
+    p.button('Studio').events.click();
+    await settle();
+    assert.equal(p.location.href, '/login?next=/pricing');
+    assert.equal(p.requests.length, 0);
+  }
+
+  // A subscriber: their plan says so, lower plans are off, a higher one is an upgrade paid in full after a confirmation.
+  {
+    const p = page({ plan: 'wfp_creator' });
+    await settle();
+    assert.equal(p.button('Creator').textContent, 'Your plan');
+    assert.equal(p.button('Creator').disabled, true);
+    assert.equal(p.button('Tier 1').disabled, true);
+    assert.equal(p.button('Studio').textContent, 'Switch to this plan');
+    p.button('Studio').events.click();
+    await settle();
+    assert.deepEqual(p.requests[0].body, { kind: 'plan', tier: 'studio' });
+    const declined = page({ plan: 'wfp_creator', confirmAnswer: false });
+    await settle();
+    declined.button('Studio').events.click();
+    await settle();
+    assert.equal(declined.requests.length, 0, 'no payment without the confirmation');
+  }
+
+  // A plan from before WayForPay (the server still names its tier): shown as the account's plan, nothing lower to buy.
+  {
+    const p = page({ plan: 'wfp_studio' });
+    await settle();
+    assert.equal(p.button('Studio').textContent, 'Your plan');
+    assert.equal(p.button('Tier 1').disabled, true);
+    assert.equal(p.button('Creator').disabled, true);
+  }
+
+  // A pack straight from the app (/pricing?pack=live).
+  {
+    const p = page({ search: '?pack=live' });
+    await settle();
+    assert.deepEqual(p.requests[0].body, { kind: 'live' });
+    assert.equal(p.state.replaced, '/pricing', 'Back from WayForPay does not start the purchase again');
+  }
+
+  // Billing switched off: no cards, no payments.
+  {
+    const grid = new Element(), status = new Element();
+    vm.runInNewContext(script, { window: { PRISM_TIERS: TIERS }, document: { getElementById: (id) => (id === 'tiers' ? grid : status), createElement: () => new Element() }, location: {}, console });
+    assert.equal(grid.children.length, 0);
+    assert.match(status.textContent, /not available yet/);
+  }
+  console.log('pricing-check: prices in the page, signed WayForPay form, add-on box, sign-in, upgrades only, packs, billing off');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

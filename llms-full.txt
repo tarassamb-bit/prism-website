@@ -345,7 +345,7 @@ Your Relio account is stored with our database provider, Supabase. The account s
 
 - Your email address and password. The password is stored hashed by Supabase Auth.
 
-- Any Paddle subscription and customer IDs, status and next billing date, if associated with your account.
+- WayForPay order numbers, plan status and next billing date, if associated with your account.
 
 - One record per finished export from the Mac app: the date, number of Shorts, total length in seconds and export quality.
 

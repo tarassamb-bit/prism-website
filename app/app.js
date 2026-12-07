@@ -60,7 +60,7 @@ function accountToken(account = userId()) {
   };
 }
 
-// Plans and checkout are live everywhere (Paddle sandbox on localhost, live on relioclips.com).
+// Plans and checkout are live everywhere (WayForPay, api/pay.js).
 const PLANS_ON = true;
 
 async function refreshUsage() {
@@ -137,12 +137,34 @@ async function route() {
   // The address as the screen itself spells it (a short link or an old name becomes the proper one).
   if (state.path && location.pathname !== state.path) history.replaceState(null, '', state.path);
 }
-// A pack bought in the app (checkout.js): show the new minutes or Live hours where the person is.
-window.addEventListener('prism:purchased', async () => {
-  await refreshUsage();
-  if (state.screen === 'settings') showSettings(state.settingsTab);
-  else if (state.screen === 'live') showLive(state.liveView);
-});
+// Back from WayForPay's payment page (api/pay.js adds ?payment= and the order): say how it went, once. While WayForPay is
+// still confirming, the app asks again every few seconds for two minutes, so nobody has to refresh.
+const PAYMENT_TEXT = {
+  done: ['Payment received', 'Thank you! Your purchase is active now.'],
+  failed: ['The payment didn’t go through', 'Nothing was charged. Try again, or use another card.'],
+  pending: ['Confirming your payment…', 'WayForPay is still confirming it. This usually takes under a minute; you can keep using Relio.'],
+  late: ['Still confirming', 'WayForPay hasn’t confirmed it yet. It will show here on its own, at the latest within a day. Please don’t pay again in the meantime.'],
+};
+async function paymentNotice() {
+  const query = new URLSearchParams(location.search);
+  const result = query.get('payment'), order = query.get('order');
+  if (!result) return;
+  history.replaceState(null, '', location.pathname);
+  const show = (key) => showError(...(PAYMENT_TEXT[key] ?? PAYMENT_TEXT.pending));
+  show(result);
+  if (result !== 'pending' || !order) return;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    const response = await fetch(`/api/pay?action=status&order=${encodeURIComponent(order)}`, { method: 'POST', headers: { Authorization: `Bearer ${await accessToken()}` } }).catch(() => null);
+    const payment = (await response?.json().catch(() => null))?.payment;
+    if (payment === 'done' || payment === 'failed') {
+      await refreshUsage();
+      if (state.screen === 'settings') showSettings(state.settingsTab);
+      return show(payment);
+    }
+  }
+  show('late');
+}
 
 window.addEventListener('popstate', async () => {
   // The browser's Back button leaves the screen too: stay put unless the person stops the task.
@@ -228,7 +250,8 @@ async function boot() {
   await Promise.all([document.fonts.load('800 66px "Relio Captions"', 'Aa Яя ĄŁ'), document.fonts.load('500 46px Sora')]).catch(() => {});
   renderGate();
   await route();
-  refreshUsage();
+  await refreshUsage();
+  if (state.session) { paymentNotice(); if (state.screen === 'settings') showSettings(state.settingsTab); }
   if (state.session) requestSync(0);
 }
 
@@ -570,11 +593,17 @@ async function deleteAccount() {
   });
 }
 
-/** Deletes the account for good: every cloud video first, then the account with all its rows, then this browser's copy. */
+/** Deletes the account for good: the plan's monthly charge first, then every cloud video, then the account with all its rows, then this browser's copy. */
 async function removeAccount(user) {
   const note = (text) => { if (userId() === user.id && $('#delete-account-note')) $('#delete-account-note').textContent = text; };
   const token = accountToken(user.id);
   note('Deleting…');
+  // A deleted account can't be found again, so WayForPay must stop charging the card before it goes (api/pay.js).
+  const response = await fetch('/api/pay?action=cancel', { method: 'POST', headers: { Authorization: `Bearer ${await token()}` } }).catch(() => null);
+  if (!response || (!response.ok && response.status !== 404)) {
+    const body = await response?.json().catch(() => ({}));
+    return note(`Your account wasn't deleted: your plan couldn't be cancelled. ${body?.error ?? 'Check your connection and try again.'}`);
+  }
   try {
     await removeAllVideos({ token });
   } catch (error) {
@@ -995,8 +1024,8 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
     const plan = state.plan, paid = plan && plan.tier !== 'free', live = state.live;
     const when = (d) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
     const renew = plan?.sub?.scheduled_change?.action === 'cancel' ? `Ends on ${when(plan.sub.scheduled_change.effective_at)}`
-      : plan?.sub?.status === 'past_due' ? 'Payment failed: update your card in the email from Paddle'
-      : plan?.sub?.next_billed_at ? `Renews on ${when(plan.sub.next_billed_at)}` : paid ? '' : 'No payment needed';
+      : plan?.sub?.status === 'past_due' ? 'The last payment failed: check your card, or the plan ends in a few days'
+      : plan?.sub?.next_billed_at ? `Renews on ${when(plan.sub.next_billed_at)}${planPrice(plan) ? ` · ${planPrice(plan)} a month` : ''}` : paid ? '' : 'No payment needed';
     const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
     const unlimited = u && u.allowance >= 99_999;
     // Unlimited accounts see the same card as everyone, with their real allowance.
@@ -1006,7 +1035,7 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
           <span class="dash-eyebrow">Your plan</span>
           <b class="dash-big">${esc(plan.name)}</b>
           <span class="dash-sub">${esc(renew)}</span>
-          <div class="dash-actions">${plan.sub ? '<button class="button dash-cta" data-action="manage-plan">Manage or cancel</button>' : ''}<a class="button ${plan.sub ? 'dash-buy' : 'dash-cta'}" href="/pricing">${paid ? 'Change plan' : 'Upgrade'}</a></div>
+          <div class="dash-actions">${plan.sub && plan.sub.scheduled_change?.action !== 'cancel' ? '<button class="button dash-buy" data-action="manage-plan">Cancel plan</button>' : ''}<a class="button ${plan.sub ? 'dash-buy' : 'dash-cta'}" href="/pricing">${paid ? 'Change plan' : 'Upgrade'}</a></div>
           <p id="manage-note" class="small plan-note" role="alert" hidden></p>
           ${paid ? '' : popularPitch()}
         </div>
@@ -1026,7 +1055,9 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
           <a class="button primary" href="/pricing?pack=minutes" data-pack="minutes">Buy · €5</a></div>
         <div class="box pack-card">${icon('<circle cx="12" cy="12" r="3"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4"/>')}<span class="pack-text"><strong>10 Live hours</strong><span class="muted small">For recording live streams this month.</span></span>
           <a class="button primary" href="/pricing?pack=live" data-pack="live">Buy · €3</a></div>
-      </div>` : `<div class="box plan-box">
+      </div>
+      <h3 class="group-label">Purchases</h3>
+      <div class="box purchases" id="purchases"><p class="muted small">Loading…</p></div>` : `<div class="box plan-box">
         <div class="row between"><span><span class="muted small">Your plan</span><strong class="plan-name">${state.session ? 'Couldn\'t load your plan' : 'Sign in to see your plan'}</strong>
           ${state.session ? '<span class="muted small">Check your connection and open this page again.</span>' : ''}</span>
           <a class="button primary" href="/pricing">See plans</a></div>
@@ -1106,6 +1137,23 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
   if (state.session && (tab === 'overview' || tab === 'account')) fillAccountData(tab);
   if (state.session && tab === 'account') fillProfile();
   if (tab === 'usage' && email) fillCloudVideo();
+  if (state.session && tab === 'plan') fillPurchases();
+}
+
+const planPrice = (plan) => (window.PRISM_TIERS ?? []).find((tier) => tier.name === plan?.name)?.price ?? '';
+
+/** Settings › Plan: what this account bought through WayForPay (plans, upgrades and packs), newest first (api/pay.js). */
+async function fillPurchases() {
+  const host = $('#purchases');
+  if (!host) return;
+  const response = await fetch('/api/pay?action=history', { method: 'POST', headers: { Authorization: `Bearer ${await accessToken()}` } }).catch(() => null);
+  const purchases = (await response?.json().catch(() => null))?.purchases;
+  if (!$('#purchases')) return; // the person moved on
+  if (!Array.isArray(purchases)) { host.innerHTML = '<p class="muted small">Couldn’t load your purchases. Open this page again to retry.</p>'; return; }
+  if (!purchases.length) { host.innerHTML = '<p class="muted small">No purchases yet. Monthly renewals appear on the receipts WayForPay emails you.</p>'; return; }
+  host.innerHTML = `<div class="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">What</th><th scope="col">Amount</th></tr></thead><tbody>${purchases.map((p) =>
+    `<tr><td>${esc(new Date(p.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td>${esc(p.what)}</td><td>€${esc(Number(p.amount).toFixed(2))}</td></tr>`).join('')}</tbody></table></div>
+    <p class="muted small">Monthly renewals are charged automatically; WayForPay emails a receipt for each one.</p>`;
 }
 
 /** Name and username (profiles table): filled in, then saved on Save. Usernames are unique; the database has the last word. */
@@ -2465,14 +2513,14 @@ document.addEventListener('click', async (event) => {
   }
   else if (action === 'settings-tab') showSettings(target.dataset.tab);
   else if (action === 'manage-plan') {
-    // Paddle's customer portal: cancel, change card, invoices. Opened in a new tab so Relio stays open.
+    // Stops WayForPay's monthly charge; the plan stays until the month already paid for ends (api/pay.js).
     const note = $('#manage-note');
-    const tab = window.open('', '_blank');
-    const response = await fetch('/api/billing?action=portal', { method: 'POST', headers: { Authorization: `Bearer ${await accessToken()}` } }).catch(() => null);
+    const until = state.plan?.sub?.next_billed_at ? ` You keep it until ${new Date(state.plan.sub.next_billed_at).toLocaleDateString()}.` : '';
+    if (!confirm(`Cancel your plan? Your card won’t be charged again.${until}`)) return;
+    const response = await fetch('/api/pay?action=cancel', { method: 'POST', headers: { Authorization: `Bearer ${await accessToken()}` } }).catch(() => null);
     const body = await response?.json().catch(() => ({}));
-    if (response?.ok && body?.url) { tab.location = body.url; return; }
-    tab?.close();
-    if (note) { note.hidden = false; note.textContent = body?.error || 'Couldn’t open your billing page. Try again, or write to support@relioclips.com.'; }
+    if (response?.ok) { await refreshUsage(); showSettings(state.settingsTab); return; }
+    if (note) { note.hidden = false; note.textContent = body?.error || 'Couldn’t cancel your plan. Try again, or write to support@relioclips.com.'; }
   }
   else if (action === 'signout') {
     const { error } = await db().auth.signOut();

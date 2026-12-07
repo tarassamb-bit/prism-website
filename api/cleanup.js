@@ -88,7 +88,11 @@ module.exports = async (req, res) => {
   try {
     // Vercel sends this on its cron runs when CRON_SECRET is set; any other caller is refused.
     if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) throw new HttpError(401, 'Not allowed.');
-    const result = await cleanupExpired(Date.now(), supabase, deleteObject, await loadKeepDays());
+    // Plans first: a renewal or cancellation decides how long this account's projects are kept.
+    const W = require('./_wayforpay');
+    const plans = await W.syncPlans().catch((error) => ({ error: error.message }));
+    const orders = await W.settleOpen().catch((error) => ({ error: error.message }));
+    const result = { ...(await cleanupExpired(Date.now(), supabase, deleteObject, await loadKeepDays())), orders, plans };
     console.log(JSON.stringify({ cleanup: true, ...result }));
     send(res, 200, result);
   } catch (error) {

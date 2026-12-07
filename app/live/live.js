@@ -174,7 +174,7 @@ function notice(text) {
   return false;
 }
 
-// shortcut: plans and packs show on localhost only (the Paddle sandbox experiment), like the rest of the app.
+// Plans and packs are on everywhere, like the rest of the app (payments: WayForPay, api/pay.js).
 const PLANS_ON = true;
 let hoursAt = 0;
 
