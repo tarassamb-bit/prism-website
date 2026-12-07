@@ -218,10 +218,16 @@
     user = (await db?.auth.getSession().catch(() => null))?.data?.session?.user ?? null;
     hasPlan = await checkPlan();
 
+    // shortcut: while the payment account isn't live its price IDs don't resolve; keep the page's prices, buttons stay off. Remove once payments are active.
     const preview = await paddle.PricePreview({
       items: [...tiers.map((tier) => ({ priceId: tier.priceId, quantity: 1 })), ...(pack ? [{ priceId: pack.priceId, quantity: 1 }] : [])],
       ...(config.country && { address: { countryCode: config.country } }),
-    });
+    }).catch((error) => { console.error(error); return null; });
+    if (!preview) {
+      for (const { tier, price, per } of cards) { price.textContent = tier.price ?? '—'; price.append(per); }
+      say('Online payment is being set up. Paid plans open soon; the Free plan works now.', 'info');
+      return;
+    }
     const totals = new Map(preview.data.details.lineItems.map((item) => [item.price.id, item.formattedTotals.total]));
     if (pack) packPrice = totals.get(pack.priceId) ?? '';
     for (const { tier, price, per, button } of cards) {
