@@ -584,3 +584,5 @@ td.table-message { text-align: center; line-height: 1.9; padding: 22px 8px; }
 .bump-option input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--sky); }
 .bump-option span { display: grid; gap: 4px; }
 .bump-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.footer-legal { padding-bottom: 24px; font-size: 12px; line-height: 1.7; color: var(--text2); }
+.footer-legal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
