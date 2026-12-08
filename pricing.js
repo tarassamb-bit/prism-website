@@ -86,7 +86,7 @@
       label();
       if (!user) {
         // A sign-out or account switch in another tab must apply before checkout opens.
-        location.href = '/login?next=/pricing';
+        location.href = '/login?next=' + encodeURIComponent(`/pricing?plan=${tier.id}`);
         return;
       }
       // Checked again on click: a plan may have been bought in another tab since the page loaded.
@@ -192,10 +192,14 @@
     label();
     say('');
     // /pricing?pack=minutes or ?pack=live (from the app, when minutes or Live hours run out): straight to that pack's checkout.
-    const wanted = new URLSearchParams(location.search).get('pack');
+    const query = new URLSearchParams(location.search);
+    const wanted = query.get('pack');
+    // /pricing?plan=creator (from the app's Plan tab): straight to that plan's checkout.
+    const wantedPlan = cards.find((c) => c.tier.id === query.get('plan'))?.tier;
     // Back from WayForPay's page must not start the purchase again.
-    if (wanted) history.replaceState(null, '', '/pricing');
+    if (wanted || wantedPlan) history.replaceState(null, '', '/pricing');
     if (wanted) await buyPack(wanted === 'live' ? 'live' : 'minutes');
+    else if (wantedPlan) await subscribe(wantedPlan);
   }
 
   /** A checkout for one pack only: 'minutes' (video minutes) or 'live' (Live hours). */

@@ -711,11 +711,7 @@ details.insp-section:not([open]) { gap: 0; }
 .making-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(255 255 255 / .2); }
 .making-bar > div { height: 100%; background: var(--sky); transition: width .6s ease; }
 
-/* Free plan: the "Most popular" plan offered in Settings › Plan. */
-.popular-pitch { display: grid; gap: 4px; justify-items: start; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--sky); border-radius: 14px;
-  background: color-mix(in srgb, var(--sky) 10%, var(--surface1)); }
 .popular-tag { padding: 2px 10px; border-radius: 999px; background: var(--sky); color: #0e0f14; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-.popular-pitch .button { margin-top: 6px; }
 
 /* Create Shorts: each step fits the window; the Back / Next bar stays pinned at the bottom. */
 .create h2.big { margin: 4px 0 6px; }
@@ -730,3 +726,24 @@ details.insp-section:not([open]) { gap: 0; }
 .create-dots { display: flex; gap: 6px; }
 .create-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
 .create-dots i.on { background: var(--sky); }
+
+/* Settings › Plan: the plans above the current one, each opening its checkout */
+.plan-offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.plan-offer { display: flex; flex-direction: column; gap: 12px; }
+.plan-offer.popular { border-color: var(--sky); box-shadow: 0 0 0 1px var(--sky); }
+.plan-offer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
+.plan-offer-price { display: flex; align-items: baseline; gap: 6px; }
+.plan-offer-price b { font-size: 30px; font-weight: 600; letter-spacing: -.02em; }
+.plan-offer ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; flex: 1; font-size: 13px; color: var(--text2); }
+.plan-offer li { position: relative; padding-left: 20px; }
+.plan-offer li::before { content: ""; position: absolute; left: 2px; top: 5px; width: 9px; height: 5px; border: solid var(--sky); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.plan-offer .button { justify-content: center; width: 100%; }
+.plan-offers-note { margin: -4px 0 0 6px; }
+
+/* Free accounts: the upgrade offer on Home and the Upgrade button in the top bar */
+.upsell { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border: 1px solid var(--sky); border-radius: 16px;
+  background: color-mix(in srgb, var(--sky) 10%, var(--surface1)); }
+.upsell-text { display: grid; gap: 4px; justify-items: start; flex: 1; min-width: 220px; }
+.upsell-actions { display: flex; align-items: center; gap: 14px; }
+.upgrade-pill { border-color: var(--sky); color: var(--text); font-weight: 500; }
+.upgrade-pill::before { content: "★"; color: var(--sky); }

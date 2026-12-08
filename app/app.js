@@ -84,9 +84,26 @@ async function refreshUsage() {
 }
 
 function renderUsage() {
+  renderUpsell();
   const badge = $('#usage-badge');
   if (!badge) return;
   badge.textContent = state.usage ? `${Math.ceil(state.usage.used)} of ${Math.floor(state.usage.allowance)} min used` : '';
+}
+
+// Free accounts: an Upgrade button in the top bar and, on Home, the "Most popular" plan with a button straight to its checkout.
+function renderUpsell() {
+  const free = freePlan();
+  const top = $('#upgrade-button');
+  if (top) top.hidden = !free;
+  const slot = $('#upsell');
+  const tier = (window.PRISM_TIERS ?? []).find((t) => t.badge);
+  if (!slot) return;
+  slot.innerHTML = free && tier ? `<div class="upsell">
+      <span class="upsell-text"><span class="popular-tag">${esc(tier.badge)}</span>
+        <strong>You’re on Free: ${esc(window.PRISM_FREE?.features?.slice(0, 2).join(', ') ?? '')}.</strong>
+        <span class="muted small">${esc(tier.name)} gives you ${esc(tier.features.slice(0, 2).join(', ').replace(/^./, (c) => c.toLowerCase()))}, for ${esc(tier.price)} a month.</span></span>
+      <span class="upsell-actions"><a class="button primary" href="/pricing?plan=${encodeURIComponent(tier.id)}" data-plan="${esc(tier.id)}">Get ${esc(tier.name)}</a>
+        <button class="link small" data-action="settings-tab" data-tab="plan">All plans</button></span></div>` : '';
 }
 
 
@@ -513,6 +530,7 @@ async function showHome(view = null) {
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
         <span class="start-text"><strong>Start creating</strong><span>One in. Many out. Choose a video and Relio finds the moments worth sharing.</span></span>
         <span class="start-arrow" aria-hidden="true">→</span></button>
+      <div id="upsell"></div>
       <div class="row between"><h2>Projects</h2><button class="link new-folder" data-action="new-folder">${folderIcon}New folder</button></div>
       ${tiles ? `<div class="folders">${tiles}</div>` : ''}
       ${grid(loose) || (live.length === 0 ? '<div class="empty"><strong>Your projects will appear here</strong><span class="muted">Create a Short to start your first project.</span></div>' : '')}`;
@@ -521,6 +539,7 @@ async function showHome(view = null) {
   const soon = all.filter((p) => daysLeft(p) <= 2).sort((a, b) => daysLeft(a) - daysLeft(b));
   const warning = soon.length ? `<div class="notice" role="status"><strong>${soon.length === 1 ? `“${esc(soon[0].title)}” will be deleted ${daysLeft(soon[0]) <= 1 ? 'tomorrow' : `in ${daysLeft(soon[0])} days`}.` : `${soon.length} projects will be deleted within 2 days.`}</strong> Export your Shorts now, or make any edit to keep a project for another ${plural(keepDays(), 'day')} days.</div>` : '';
   $('#app').innerHTML = `<section class="dashboard">${warning}${html}</section>`;
+  renderUsage();
 }
 
 // MARK: Menus and the small dialogs behind them
@@ -851,14 +870,6 @@ function firstAnalysisNotice(duration, usage) {
   return `Your last usage check showed about ${Math.floor(left * 100) / 100} min remaining. A first analysis of this ${clock(duration)} video uses ${freePlan() && duration / 60 > 20 ? '20 minutes (the most a video counts on Free)' : 'its full length, even for a shorter range'}. If you have analyzed it before, the charge may differ. Usage is checked again before analysis.`;
 }
 
-/** For Free accounts: the plan marked "Most popular" on the pricing page, with what it adds and a button to it. */
-function popularPitch() {
-  const tier = (window.PRISM_TIERS ?? []).find((t) => t.badge);
-  if (!PLANS_ON || !tier) return '';
-  return `<div class="popular-pitch"><span class="popular-tag">${esc(tier.badge)}</span><strong>${esc(tier.name)}</strong>
-    <span class="muted small">${esc(tier.features.slice(0, 2).join(' · '))}</span><a class="button primary" href="/pricing">Get ${esc(tier.name)}</a></div>`;
-}
-
 function renderCreate() {
   const c = state.create;
   setUrl(`/app/create/${CREATE_STEPS[c.step - 1]}`);
@@ -883,7 +894,7 @@ function renderCreate() {
     const many = c.count > 0 ? `up to ${c.count} distinct moments` : `up to about one distinct moment per minute (maximum ${Shorts.maxShorts(m.duration)})`;
     const long = c.duration > 0 ? `of about ${c.duration} seconds` : 'as long as each story needs';
     html = `${eyebrow(2, 'Set up Shorts')}<h2 class="big">Choose your Short settings</h2>
-      ${usageNotice ? `<p class="notice small" role="status">${esc(usageNotice)} ${PLANS_ON ? '<a href="/pricing">See plans or buy minutes</a>.' : ''}</p>` : ''}
+      ${usageNotice ? `<p class="notice small" role="status">${esc(usageNotice)} ${PLANS_ON ? '<a href="/app/settings/plan">See plans or buy minutes</a>.' : ''}</p>` : ''}
       <div class="panel">
         <div class="settings-row">
           <label>How many <select id="short-count"><option value="0" ${c.count === 0 ? 'selected' : ''}>Auto</option>${Array.from({ length: Shorts.maxShorts(m.duration) }, (_, i) => i + 1).map((n) => `<option value="${n}" ${n === c.count ? 'selected' : ''}>${n} ${n === 1 ? 'Short' : 'Shorts'}</option>`).join('')}</select></label>
@@ -1035,9 +1046,8 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
           <span class="dash-eyebrow">Your plan</span>
           <b class="dash-big">${esc(plan.name)}</b>
           <span class="dash-sub">${esc(renew)}</span>
-          <div class="dash-actions">${plan.sub && plan.sub.scheduled_change?.action !== 'cancel' ? '<button class="button dash-buy" data-action="manage-plan">Cancel plan</button>' : ''}<a class="button ${plan.sub ? 'dash-buy' : 'dash-cta'}" href="/pricing">${paid ? 'Change plan' : 'Upgrade'}</a></div>
+          <div class="dash-actions">${plan.sub && plan.sub.scheduled_change?.action !== 'cancel' ? '<button class="button dash-buy" data-action="manage-plan">Cancel plan</button>' : ''}</div>
           <p id="manage-note" class="small plan-note" role="alert" hidden></p>
-          ${paid ? '' : popularPitch()}
         </div>
         ${plan.features.length ? `<ul class="dash-includes" aria-label="Included in your plan">${plan.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
       </div>
@@ -1049,6 +1059,7 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
           <div class="big-number"><b>${live ? live.hours_used.toFixed(1) : '—'}</b><span>${live ? `of ${Math.round(live.hours_allowed)} h used` : 'Shown soon'}</span></div>
           <div class="meter ${live && live.hours_used / live.hours_allowed >= 0.85 ? 'warn' : ''}"><div style="width:${live ? Math.min(100, live.hours_used / Math.max(live.hours_allowed, 0.01) * 100) : 0}%"></div></div></div>
       </div>
+      ${planCards(plan)}
       <h3 class="group-label">Need more this month?</h3>
       <div class="plan-packs">
         <div class="box pack-card">${icon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3Z"/>')}<span class="pack-text"><strong>100 video minutes</strong><span class="muted small">Added to this month, on top of your plan.</span></span>
@@ -1138,6 +1149,22 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
   if (state.session && tab === 'account') fillProfile();
   if (tab === 'usage' && email) fillCloudVideo();
   if (state.session && tab === 'plan') fillPurchases();
+}
+
+// The monthly plans above the current one, bought on /pricing?plan=<id> (which opens that plan's checkout).
+function planCards(plan) {
+  if (!PLANS_ON) return '';
+  const tiers = window.PRISM_TIERS ?? [];
+  const at = tiers.findIndex((t) => t.name === plan?.name);
+  const higher = tiers.slice(at + 1);
+  if (!higher.length) return '';
+  return `<h3 class="group-label">${at < 0 ? 'Choose a plan' : 'Upgrade your plan'}</h3>
+      <div class="plan-offers">${higher.map((t) => `<div class="box plan-offer${t.badge ? ' popular' : ''}">
+          <div class="plan-offer-top"><strong>${esc(t.name)}</strong>${t.badge ? `<span class="popular-tag">${esc(t.badge)}</span>` : ''}</div>
+          <div class="plan-offer-price"><b>${esc(t.price.replace(/\.00$/, ''))}</b><span class="muted small">/ month</span></div>
+          <ul>${t.features.slice(0, 3).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+          <a class="button ${t.badge ? 'primary' : ''}" href="/pricing?plan=${encodeURIComponent(t.id)}" data-plan="${esc(t.id)}">${at < 0 ? 'Get' : 'Switch to'} ${esc(t.name)}</a></div>`).join('')}</div>
+      <p class="muted small plan-offers-note">Monthly, cancel anytime. <a href="/pricing">Compare all plans</a></p>`;
 }
 
 const planPrice = (plan) => (window.PRISM_TIERS ?? []).find((tier) => tier.name === plan?.name)?.price ?? '';
@@ -1944,7 +1971,7 @@ function closeDialog() {
 }
 function showError(title, message, kind = '', retry = null) {
   openDialog(`<div class="stack"><h2>${esc(title)}</h2><p>${esc(message)}</p>
-    <div class="row end">${kind === 'limit' ? `<button class="button ghost" data-action="usage">Usage</button>${PLANS_ON ? '<a class="button ghost" href="/pricing">See plans</a><a class="button primary" href="/pricing?pack=minutes" data-pack="minutes">Buy 100 video minutes</a>' : ''}` : ''}${retry
+    <div class="row end">${kind === 'limit' ? `<button class="button ghost" data-action="usage">Usage</button>${PLANS_ON ? '<a class="button ghost" href="/app/settings/plan">See plans</a><a class="button primary" href="/pricing?pack=minutes" data-pack="minutes">Buy 100 video minutes</a>' : ''}` : ''}${retry
       ? '<button class="button ghost" data-action="close">Not now</button><button class="button primary" id="dialog-retry">Retry</button>'
       : '<button class="button primary" data-action="close">OK</button>'}</div></div>`);
   $('#dialog-retry')?.addEventListener('click', () => { closeDialog(); retry(); });
@@ -2298,7 +2325,7 @@ function openExportDialog(onlyId = null) {
       <h2>Export Shorts</h2>
       ${list}
       <label>Quality <select name="quality">${qualities}</select></label>
-      <p class="muted small">Each Short downloads as an MP4.${freePlan() ? ' Free exports are 720p with the Relio watermark; <a href="/pricing">a plan</a> gives 1080p or 4K without it.' : ''}</p>
+      <p class="muted small">Each Short downloads as an MP4.${freePlan() ? ' Free exports are 720p with the Relio watermark; <a href="/app/settings/plan">a plan</a> gives 1080p or 4K without it.' : ''}</p>
       <p id="export-status" class="muted small" role="status"></p>
       <div class="row end">
         <button type="button" class="button ghost" data-action="close">Cancel</button>
@@ -2468,6 +2495,43 @@ const safeName = (value) => value.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g,
 
 // Actions that leave the current screen; while a task runs they ask to stop it first.
 const LEAVES = new Set(['home', 'open', 'open-folder', 'create', 'make', 'nav', 'signout']);
+// MARK: Buying inside the app: plan and pack buttons open WayForPay's page here (the server signs the order); the
+// links' /pricing?... address stays as the fallback. WayForPay comes back to /app/settings/plan or /usage.
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('a[data-plan],a[data-pack]');
+  if (!button || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  if (button.dataset.busy) return;
+  const tier = (window.PRISM_TIERS ?? []).find((t) => t.id === button.dataset.plan);
+  const pack = button.dataset.pack === 'live' ? window.PRISM_LIVE_PACK : window.PRISM_PACK;
+  const what = tier ? `${tier.name} for ${tier.price} a month` : button.dataset.pack === 'live' ? `${pack.hours} extra Live hours for ${pack.price}, this month only` : `${pack.minutes} extra video minutes for ${pack.price}, this month only`;
+  if (tier && paidPlan() && !confirm(`Switch to ${tier.name}? You pay ${tier.price} now and a new monthly period starts today. Your current plan’s monthly charge stops.`)) return;
+  if (!tier && !confirm(`Buy ${what}? Paid once, not a plan.`)) return;
+  if (state.task && !(await confirmStop())) return;
+  const token = await accessToken();
+  if (!token) { location.href = '/login?next=' + encodeURIComponent(location.pathname); return; }
+  button.dataset.busy = '1';
+  const label = button.textContent;
+  button.textContent = 'Opening payment…';
+  try {
+    const response = await fetch('/api/pay?action=checkout', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(tier ? { kind: 'plan', tier: tier.id } : { kind: button.dataset.pack === 'live' ? 'live' : 'minutes' }) }).catch(() => null);
+    const body = await response?.json().catch(() => ({}));
+    if (!response?.ok || !body?.url) throw new Error(body?.error || 'Couldn’t open the payment page. Please try again.');
+    const form = Object.assign(document.createElement('form'), { method: 'POST', action: body.url, acceptCharset: 'utf-8', hidden: true });
+    for (const [name, value] of Object.entries(body.fields)) {
+      for (const item of [value].flat()) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value: String(item) }));
+    }
+    document.body.append(form);
+    form.submit();
+  } catch (error) {
+    showError('Payment didn’t open', error.message);
+  } finally {
+    delete button.dataset.busy;
+    button.textContent = label;
+  }
+});
+
 document.addEventListener('click', async (event) => {
   const choice = event.target.closest('[data-create],[data-style],[data-type]');
   if (choice && state.create && state.task && !(await confirmStop())) return;

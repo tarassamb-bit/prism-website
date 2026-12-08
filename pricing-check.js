@@ -101,7 +101,7 @@ function page({ user = { id: 'user-1', email: 'a@b.c' }, plan = null, search = '
     assert.equal(p.button('Studio').textContent, 'Sign in to subscribe');
     p.button('Studio').events.click();
     await settle();
-    assert.equal(p.location.href, '/login?next=/pricing');
+    assert.equal(p.location.href, '/login?next=%2Fpricing%3Fplan%3Dstudio');
     assert.equal(p.requests.length, 0);
   }
 
