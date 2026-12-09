@@ -415,6 +415,8 @@ function finishTour() {
 let tourFrame = 0, tourTarget = null;
 /** Shows, moves or removes the hint. Runs whenever the page changes (see the observer below). */
 function tourHint() {
+  // While the tour runs, Home stays calm: the plan offer and the recording question wait for its end (app.css).
+  document.documentElement.toggleAttribute('data-touring', ['on', 'edit', 'export'].includes(tourStage()));
   cancelAnimationFrame(tourFrame);
   tourFrame = requestAnimationFrame(() => {
     const hint = currentHint(), target = hint && $(hint.target);

@@ -36,7 +36,7 @@
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--surface0); color: var(--text); font: 400 14px/1.7 Sora, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--surface0); color: var(--text); font: 400 14px/1.7 Sora, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; /* phones: never a sideways page scroll */ }
 ::selection { background: var(--sky); color: var(--ink); }
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; }

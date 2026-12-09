@@ -280,12 +280,14 @@ async function syncPlans(now = new Date(), ask = regular, budgetMs = 150_000) {
           patch = until > now ? { scheduled_change: { action: 'cancel', effective_at: until.toISOString() }, ...(renewed && { next_billed_at: until.toISOString(), status: 'active' }) } : { status: 'canceled' };
         }
       } else if (renewed) patch = { status: 'active', next_billed_at: plusMonths(paidUntil, 1).toISOString() };
+      // The monthly charge was declined (no money on the card): the plan ends now, and WayForPay stops trying to charge it.
+      else if (code === 4100 && state.lastPayedStatus === 'Declined' && now >= new Date(paidUntil.getTime() - DAY)) {
+        if (await end(sub)) patch = { status: 'canceled' };
+      }
       else if (code === 4100 && now.getTime() > paidUntil.getTime() + GRACE_DAYS * DAY) {
         // Still charging per WayForPay, but no renewal it confirms: stop the charge, then end the plan.
         if (state.lastPayedStatus === 'Approved' && !wfpDate(state.lastPayedDate)) console.error('WayForPay payment date unreadable, plan kept:', sub.id, state.lastPayedDate);
         else if (await end(sub)) patch = { status: 'canceled' };
-      } else if (code === 4100 && state.lastPayedStatus === 'Declined' && now >= new Date(paidUntil.getTime() - DAY) && sub.status !== 'past_due') {
-        patch = { status: 'past_due' };
       }
     }
     if (!patch) continue;

@@ -61,13 +61,13 @@ async function checkout(req, res) {
     tier = input.tier;
     const plan = Object.hasOwn(W.PLANS, tier) ? W.PLANS[tier] : null;
     if (!plan) throw new HttpError(400, 'That isn’t one of Relio’s plans.');
-    // A plan payment still being confirmed is settled first, so nobody pays twice while WayForPay finishes the first one.
-    // Orders from the last 2 hours: a payment page expires after one (orderLifetime). Only a clear "not paid" lets a new one start.
+    // Recent plan orders are settled first, so one already paid counts as the current plan below.
+    // Orders from the last 2 hours: a payment page expires after one (orderLifetime). One still unconfirmed (the buyer went
+    // back from WayForPay's page) never blocks a new order: if it is paid later anyway, WayForPay's notify settles it.
     const recent = await supabase(`wfp_orders?user_id=eq.${user.id}&kind=eq.plan&status=in.(created,declined)&created=gte.${encodeURIComponent(new Date(Date.now() - 2 * 3_600_000).toISOString())}&select=order_ref&limit=5`);
     if (!recent.response.ok || !Array.isArray(recent.body)) throw new HttpError(502, 'Couldn’t check your last payment. Please try again.');
     for (const { order_ref: orderRef } of recent.body) {
-      const result = await W.settle(orderRef).catch(() => 'error');
-      if (!['paid', 'already paid', 'superseded', 'Declined', 'Expired', 'unknown order'].includes(result)) throw new HttpError(409, 'Your last payment is still being confirmed. Try again in a few minutes.');
+      await W.settle(orderRef).catch((error) => console.error('Settle before checkout failed:', orderRef, error.message));
     }
     const current = await currentPlan(user.id);
     const currentRank = W.PLANS[current.tier]?.rank ?? 0;

@@ -200,13 +200,13 @@ describe('checkout', () => {
 
 describe('checkout safety', () => {
   const REF = 'relio-plan-0f3c9a52-6b1e-4c1d-9e3a-2b7c8d9e0f1a';
-  it('refuses a new plan payment while an earlier one can\'t be confirmed either way', async () => {
+  it('starts a new plan payment while an earlier one is still unconfirmed (buyer went back from the payment page)', async () => {
     s.openOrders = [{ order_ref: REF }];
     s.orders = [{ order_ref: REF, user_id: USER, kind: 'plan', tier: 'creator', with_pack: false, amount: 25, currency: 'EUR', status: 'created' }];
     s.check = {}; // WayForPay gave no status
     const res = await checkout({ kind: 'plan', tier: 'creator' });
-    assert.equal(res.status, 409);
-    assert.equal(orderInserts().length, 0);
+    assert.equal(res.status, 200);
+    assert.equal(orderInserts().length, 1);
   });
   it('lets a customer whose card was declined pay the same plan again', async () => {
     s.plan = 'creator';
