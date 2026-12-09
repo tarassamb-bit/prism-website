@@ -1048,7 +1048,8 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
           <span class="dash-eyebrow">Your plan</span>
           <b class="dash-big">${esc(plan.name)}</b>
           <span class="dash-sub">${esc(renew)}</span>
-          <div class="dash-actions">${plan.sub && plan.sub.scheduled_change?.action !== 'cancel' ? '<button class="button dash-buy" data-action="manage-plan">Cancel plan</button>' : ''}</div>
+          <div class="dash-actions">${!plan.sub ? '' : plan.sub.scheduled_change?.action !== 'cancel' ? '<button class="button dash-buy" data-action="manage-plan">Cancel plan</button>'
+            : (() => { const t = (window.PRISM_TIERS ?? []).find((x) => x.name === plan.name); return t ? `<a class="button primary dash-buy" href="/pricing?plan=${encodeURIComponent(t.id)}" data-plan="${esc(t.id)}">Resubscribe</a>` : ''; })()}</div>
           <p id="manage-note" class="small plan-note" role="alert" hidden></p>
         </div>
         ${plan.features.length ? `<ul class="dash-includes" aria-label="Included in your plan">${plan.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
@@ -2507,7 +2508,9 @@ document.addEventListener('click', async (event) => {
   const tier = (window.PRISM_TIERS ?? []).find((t) => t.id === button.dataset.plan);
   const pack = button.dataset.pack === 'live' ? window.PRISM_LIVE_PACK : window.PRISM_PACK;
   const what = tier ? `${tier.name} for ${tier.price} a month` : button.dataset.pack === 'live' ? `${pack.hours} extra Live hours for ${pack.price}, this month only` : `${pack.minutes} extra video minutes for ${pack.price}, this month only`;
-  if (tier && paidPlan() && !confirm(`Switch to ${tier.name}? You pay ${tier.price} now and a new monthly period starts today. Your current plan’s monthly charge stops.`)) return;
+  const same = tier && state.plan?.name === tier.name;
+  if (same && !confirm(`Resubscribe to ${tier.name}? You pay ${tier.price} now and a new monthly period starts today, replacing the days left on your cancelled plan.`)) return;
+  if (tier && !same && paidPlan() && !confirm(`Switch to ${tier.name}? You pay ${tier.price} now and a new monthly period starts today. Your current plan’s monthly charge stops.`)) return;
   if (!tier && !confirm(`Buy ${what}? Paid once, not a plan.`)) return;
   if (state.task && !(await confirmStop())) return;
   const token = await accessToken();

@@ -158,10 +158,30 @@ export function overlaps(start, duration, otherStart, otherDuration) {
   return intersection > 0 && intersection / Math.max(0.000001, Math.min(duration, otherDuration)) >= 0.25;
 }
 
-/** Moves a range's edges out of the middle of a sentence; `cues` must be whole sentences. */
+const ENDS_SENTENCE = /[.!?…。！？]["'»”)\]]*$/;
+
+/**
+ * Joins cues into whole sentences by their punctuation: transcription splits audio into chunks, so a cue can end mid-sentence
+ * ("…and more like") or start mid-sentence ("to say no, I…"). A cue without a sentence end runs on into the next one when the
+ * pause between them is short and the sentence stays under `longest` seconds. Text without any sentence punctuation (some
+ * languages, some models) is left as it is.
+ */
+export function wholeSentences(cues, longest = 30) {
+  const sorted = cues.filter((c) => finite(c) && c.duration > 0).sort((a, b) => a.start - b.start);
+  if (!sorted.some((c) => ENDS_SENTENCE.test(c.text.trim()))) return sorted;
+  const merged = [];
+  for (const cue of sorted) {
+    const last = merged.at(-1);
+    if (last && !ENDS_SENTENCE.test(last.text.trim()) && cue.start - end(last) < 1.5 && end(cue) - last.start <= longest)
+      merged[merged.length - 1] = { text: `${last.text} ${cue.text}`, start: last.start, duration: end(cue) - last.start };
+    else merged.push({ ...cue });
+  }
+  return merged;
+}
+
+/** Moves a range's edges out of the middle of a sentence; `cues` are joined into whole sentences first (wholeSentences). */
 export function completeSentences(start, duration, cues, interval, minDuration, maxDuration) {
-  const sentences = cues.filter((c) => finite(c) && c.duration > 0 && c.start >= interval.start - 0.001 && end(c) <= interval.end + 0.001)
-    .sort((a, b) => a.start - b.start);
+  const sentences = wholeSentences(cues.filter((c) => finite(c) && c.duration > 0 && c.start >= interval.start - 0.001 && end(c) <= interval.end + 0.001));
   const containing = (time) => sentences.find((s) => s.start + 0.3 < time && end(s) - 0.3 > time);
   let begin = start, finish = start + duration;
   const cutStart = containing(begin);

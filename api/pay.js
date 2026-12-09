@@ -73,7 +73,8 @@ async function checkout(req, res) {
     const currentRank = W.PLANS[current.tier]?.rank ?? 0;
     // Upgrades only: a lower or equal plan would pay again for less.
     // The same plan again only when its last charge failed (past due): paying again with another card keeps it.
-    const repay = plan.rank === currentRank && current.sub?.status === 'past_due';
+    // or when it was cancelled and is running out (resubscribing: its monthly charge is already gone at WayForPay).
+    const repay = plan.rank === currentRank && (current.sub?.status === 'past_due' || current.sub?.scheduled_change?.action === 'cancel');
     if (plan.rank <= currentRank && !repay) throw new HttpError(409, plan.rank === currentRank ? 'You’re already on this plan.' : 'You can only switch to a higher plan. To go lower, cancel and subscribe to the lower plan when your current one ends.');
     replaces = current.sub?.id ?? null;
     withPack = input.withPack === true;

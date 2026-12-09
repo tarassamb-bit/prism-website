@@ -208,6 +208,13 @@ describe('checkout safety', () => {
     assert.equal(res.status, 200);
     assert.equal(orderInserts().length, 1);
   });
+  it('lets a customer who cancelled resubscribe to the same plan before it ends', async () => {
+    s.plan = 'creator';
+    s.subs = [{ id: 'relio-plan-old', status: 'active', price_id: 'wfp_creator', next_billed_at: new Date().toISOString(), scheduled_change: { action: 'cancel', effective_at: new Date().toISOString() } }];
+    const res = await checkout({ kind: 'plan', tier: 'creator' });
+    assert.equal(res.status, 200);
+    assert.equal(orderInserts().length, 1);
+  });
   it('lets a customer whose card was declined pay the same plan again', async () => {
     s.plan = 'creator';
     s.subs = [{ id: 'relio-plan-old', status: 'past_due', price_id: 'wfp_creator', next_billed_at: new Date().toISOString(), scheduled_change: null }];
