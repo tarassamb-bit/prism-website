@@ -318,3 +318,26 @@ export function alignToSpeech(words, runs) {
   }
   return result;
 }
+
+/**
+ * What a window's loudness says about its energy, for the scorer: levels are 10 ms RMS frames (media.js audioLevels) from
+ * `from` seconds. medianDb and peakDb are per-second dBFS; quietShare is the share of near-silent seconds; loudMoments are
+ * up to 3 source seconds that jump 6 dB or more above the window's median (laughter, shouting, applause, a music drop).
+ * Null for empty audio.
+ */
+export function loudness(levels, from) {
+  const seconds = [];
+  for (let i = 0; i < levels.length; i += 100) {
+    let sum = 0;
+    const last = Math.min(levels.length, i + 100);
+    for (let j = i; j < last; j++) sum += levels[j] ** 2;
+    seconds.push(10 * Math.log10(sum / (last - i) + 1e-10));
+  }
+  if (seconds.length === 0) return null;
+  const sorted = [...seconds].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const loudMoments = seconds.map((db, i) => ({ at: Math.round(from + i), db })).filter((s) => s.db >= median + 6)
+    .sort((a, b) => b.db - a.db).slice(0, 3).map((s) => s.at).sort((a, b) => a - b);
+  const quiet = seconds.filter((db) => db < -50 || db < median - 15).length;
+  return { medianDb: Math.round(median), peakDb: Math.round(sorted.at(-1)), quietShare: Math.round(100 * quiet / seconds.length) / 100, loudMoments };
+}

@@ -156,11 +156,13 @@ export async function select(source, cues, interval, targetDuration, count, conf
 }
 
 async function scoreBatch(source, ids, windows, guidance, excluding, configuration, signal) {
-  const payload = ids.map((id) => ({ id, start: windows[id].start, end: windows[id].end, text: windows[id].text }));
-  // Frames from each window, so what is shown counts alongside what is said.
-  const frames = [];
+  // Frames from each window, so what is shown counts alongside what is said, and its loudness, so what is heard counts too.
+  const frames = [], payload = [];
   for (const id of ids) {
     const { start, end } = windows[id];
+    signal?.throwIfAborted();
+    const levels = await audioLevels(source, start, end).catch(() => null);
+    payload.push({ id, start, end, text: windows[id].text, audio: levels ? T.loudness(levels, start) : null });
     for (let i = 0; i < SCORING_FRAMES; i++) {
       signal?.throwIfAborted();
       const time = start + (end - start) * (i + 0.5) / SCORING_FRAMES;
@@ -177,6 +179,10 @@ ${guidance}
 Each window has its transcript text, which can be short or empty, and frames from it labeled with its id. Judge what is said
 AND what is shown. Action, a reveal, a transformation, a result, a skill, a striking image or a funny or emotional reaction can
 carry a Short without words, so a window with little or no speech is never filler for that reason alone: judge it by its frames.
+Each window's "audio" is its loudness in dBFS: medianDb, peakDb, quietShare (share of near-silent seconds) and loudMoments
+(source seconds that jump 6 dB or more above the window's usual level). A jump often means laughter, shouting, applause, a crash
+or a music drop: use it as evidence for emotion and hook alongside the words and frames, never on its own (a loud intro, ad or
+jingle is still filler). Steady level with no jumps is normal for calm talk and is not a flaw. Null means the audio couldn't be read.
 Score each input id on five criteria, 0–10 each, against fixed standards, never relative to other windows in this batch:
 hook: would the opening line stop a scrolling viewer in two seconds? A bold claim, a question, a surprising number,
   conflict or a vivid image scores high; greetings, "so", "anyway" and setup with no tension score low.
