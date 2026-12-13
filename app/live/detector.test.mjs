@@ -18,3 +18,16 @@ for (let s = 0; s < 200; s++) { chat.loudness(s, -30); if (s % 2 === 0) chat.mes
 for (let s = 192; s < 200; s++) for (let i = 0; i < 5; i++) chat.message(s);
 assert.ok(/chat/.test(chat.check(200)?.why ?? ''), 'a chat burst is a moment');
 console.log('detector: ok');
+
+function signal(baseline, ending, messages = 0) {
+  const d = new Detector();
+  for (let i = 0; i < 90; i++) d.loudness(i, i < 84 ? baseline : ending[i - 84]);
+  for (let i = 0; i < messages; i++) d.message(84 + i % 6);
+  return d.check(90);
+}
+assert.equal(signal(-36, [-36,-36,-3,-36,-36,-36]), null, 'one click is not a highlight');
+assert.equal(signal(-85, Array(6).fill(-65)), null, 'microphone noise');
+const joint = signal(-30, [-25,-25,-24,-25,-25,-25], 7);
+assert.match(joint.why, /louder · chat/);
+assert.equal(joint.at, 86.5);
+assert.equal(signal(-30, Array(6).fill(-25)), null);

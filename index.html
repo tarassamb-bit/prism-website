@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0E0F14" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F6F3EC" media="(prefers-color-scheme: light)">
-  <title>Relio Clips — Long video. Short-form magic.</title>
-  <meta name="description" content="Turn long videos into short clips with captions. Review, edit, and export in your browser. Free to start.">
+  <title>Relio Clips — AI video clipping for videos and live streams</title>
+  <meta name="description" content="Find highlights in long videos and Twitch or Kick streams. Edit vertical Shorts with captions in your browser. Try 20 video minutes and one live hour free each month.">
   <link rel="canonical" href="https://relioclips.com/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Relio Clips">
-  <meta property="og:title" content="Relio Clips — Long video. Short-form magic.">
-  <meta property="og:description" content="Turn long videos into short clips with captions. Review, edit, and export in your browser. Free to start.">
+  <meta property="og:title" content="Relio Clips — AI video clipping for videos and live streams">
+  <meta property="og:description" content="Find highlights in long videos and Twitch or Kick streams. Edit vertical Shorts with captions in your browser. Try 20 video minutes and one live hour free each month.">
   <meta property="og:url" content="https://relioclips.com/">
   <meta property="og:image" content="https://relioclips.com/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -23,11 +23,16 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" href="fonts/SpaceGrotesk-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="home.css">
   <script src="site.js" defer></script>
   <script src="/bug-report.js" defer></script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://relioclips.com/#org", "name": "Relio Clips", "url": "https://relioclips.com/", "logo": "https://relioclips.com/icon-512.png"}, {"@type": "SoftwareApplication", "name": "Relio Clips", "url": "https://relioclips.com/", "description": "Turns long videos into vertical Shorts with captions, in your browser. AI finds the moments; you make the final cut. Desktop apps are also available.", "operatingSystem": "Web, Windows, macOS, Linux", "applicationCategory": "MultimediaApplication", "publisher": {"@id": "https://relioclips.com/#org"}, "image": "https://relioclips.com/og-image.png"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://relioclips.com/#org", "name": "Relio Clips", "url": "https://relioclips.com/", "logo": "https://relioclips.com/icon-512.png"}, {"@type": "SoftwareApplication", "name": "Relio Clips", "url": "https://relioclips.com/", "description": "Turns long videos into vertical Shorts with captions, in your browser. AI finds highlights in long videos and Twitch or Kick streams.", "operatingSystem": "Web, Windows, macOS, Linux", "applicationCategory": "MultimediaApplication", "publisher": {"@id": "https://relioclips.com/#org"}, "image": "https://relioclips.com/og-image.png"}]}</script>
   <!-- Vercel Web Analytics and Speed Insights: cookieless page views and load times. -->
   <script src="/analytics.js" defer></script>
+  <script defer src="/vendor/supabase-2.45.4.js"></script>
+  <script defer src="/supabase-client.js"></script>
+  <script defer src="/turnstile.js"></script>
+  <script defer src="/home.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script defer src="/_vercel/speed-insights/script.js"></script>
 </head>
@@ -58,7 +63,7 @@
         <a href="/pricing" data-billing>Pricing</a>
         
         <a href="/faq">FAQs</a>
-        <a href="/changelog">Changelog</a>
+        <a href="#live">Live clipping</a>
       </nav>
       <div class="header-actions">
         <a class="nav-signin" href="/login">Sign in</a>
@@ -71,35 +76,81 @@
 
     <section class="home-hero container" aria-labelledby="hero-title">
       <div class="home-hero-copy">
-        <a class="release-note" href="/changelog"><span class="live-dot"></span> A fresh perspective on short-form<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        <h1 id="hero-title">Long video.<br><span>Short-form<br>magic.</span></h1>
-        <p class="hero-description">Your next great Short is already in your video. Relio finds the moments, frames the story, and adds the captions. You make the final cut.</p>
-        <div class="hero-actions"><a class="button button-primary" href="/signup" data-cta>Try it free <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a><a class="button button-ghost" href="/how-it-works">See how it works <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-        <p class="hero-footnote">Free to start <span>·</span> Runs in your browser, nothing to install <span>·</span> Mac app also available</p>
+        <a class="live-entry" href="#live"><span class="live-dot"></span><span data-copy="live">Live clipping for Twitch &amp; Kick</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <h1 id="hero-title"><b data-copy="title">Turn your best moments into</b> <span data-copy="shorts">Shorts.</span></h1>
+        <p class="hero-description" data-copy="intro">Give Relio a long video or a live stream. AI finds the highlights, follows the action and adds captions. You choose what to post.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="/signup?next=%2Fapp%2Fcreate" data-cta data-entry>Make a Short free <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="button button-ghost" href="/pricing" data-copy="plans">See pricing</a>
+        </div>
+        <p class="hero-footnote" data-copy="free">20 video minutes + 1 live hour each month. No card needed.</p>
       </div>
-      <div class="home-hero-visual">
-        <div class="preview-label"><span class="live-dot"></span> THE GOOD PART STARTS HERE <span>01 / RELIO EDITOR</span></div>
-      <div class="hero-editor home-preview" aria-label="Relio editor preview">
-        <div class="preview-topline"><span><span class="live-dot"></span> YOUR NEXT CREATIVE SHORTCUT</span><span class="mono">ONE IN. MANY OUT.</span></div>
-        <div class="editor-image-wrap"><img src="assets/editor.webp?v=2" width="1600" height="1000" alt="Relio's native editor showing five suggested Shorts, a vertical video with highlighted captions, and an editable timeline." fetchpriority="high"></div>
-        <div class="preview-bottomline"><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Real app. Illustrated demo footage.</span><span>1080 × 1920 <span class="separator">/</span> MP4 <span class="separator">/</span> Made to share</span></div>
-      </div>
-        <div class="preview-meta"><span><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> AI finds it. You make it yours.</span><span class="mono">9:16 · MP4</span></div>
-      </div>
+      <figure class="cut-demo" aria-label="Interactive framing demo">
+        <div class="cut-stage">
+          <div class="cut-source">
+            <div class="cut-footage">
+              <video id="source" playsinline muted preload="none" poster="/assets/wave.jpg" src="/assets/wave.mp4" aria-label="Surfer riding a breaking wave"></video>
+              <span class="cut-label" data-copy="source">Original · 16:9</span>
+              <div class="crop-guide"></div>
+            </div>
+            <div class="cut-transport">
+              <button id="demo-play" aria-label="Play demo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l14 9-14 9z"/></svg></button>
+              <input id="demo-time" type="range" min="0" max="5.3" value="4.67" step="0.01" aria-label="Demo position">
+              <span id="demo-clock">0:04</span>
+            </div>
+          </div>
+          <div class="cut-vertical">
+            <canvas width="540" height="960" aria-hidden="true"></canvas>
+            <span class="cut-label">Short · 9:16</span>
+            <span id="sample-line">Inside the <b>wave</b></span>
+          </div>
+        </div>
+        <figcaption>
+          <div class="demo-tools">
+            <span data-copy="styles">Try a caption style</span>
+            <div role="group" aria-label="Caption style">
+              <button data-style="viral" aria-pressed="true" data-copy="highlight">Highlight</button>
+              <button data-style="bold" aria-pressed="false" data-copy="bold">Bold</button>
+              <button data-style="minimal" aria-pressed="false" data-copy="minimal">Minimal</button>
+            </div>
+          </div>
+          <p class="credit"><span data-copy="demo">Framing demo · Sample captions</span> · <a href="https://www.pexels.com/video/a-surfer-rides-a-wave-in-the-ocean-9542977/">Marcus Cardoso / Pexels</a></p>
+          <p id="demo-error" role="status" hidden data-copy="error">Playback unavailable. You can still try the caption styles.</p>
+        </figcaption>
+      </figure>
     </section>
-    <section class="home-explore container" aria-label="Explore Relio">
-      <a class="explore-link" href="/features"><span class="explore-number">01 / THE TOOLKIT</span><div><h2>A little AI. A lot of control.</h2><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></div><p>Explore clip selection, framing, and captions.</p></a>
-      <a class="explore-link" href="/faq"><span class="explore-number">02 / THE DETAILS</span><div><h2>A few good questions.</h2><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></div><p>Get answers before you make your first Short.</p></a>
+    <section class="ways container" aria-label="Choose a workflow">
+      <article id="video">
+        <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-frame"/></svg><span data-copy="recorded">Recorded video</span></p>
+        <h2 data-copy="videoTitle">Find the part worth sharing.</h2>
+        <p data-copy="videoText">Choose a video at least three minutes long. Ask for a topic, like a surprising answer or a product tip. Compare suggested cuts, adjust the framing and export a vertical MP4.</p>
+        <a class="text-link" href="/features"><span data-copy="editor">Explore the editor</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </article>
+      <article id="live">
+        <p class="eyebrow"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 7a6.4 6.4 0 0 0 0 10m8-10a6.4 6.4 0 0 1 0 10M5 4a10.6 10.6 0 0 0 0 16M19 4a10.6 10.6 0 0 1 0 16"/></svg><span data-copy="streams">Twitch &amp; Kick</span></p>
+        <h2 data-copy="liveTitle">Keep streaming. Catch the replay.</h2>
+        <p data-copy="liveText">Paste a channel link and close the tab. Relio watches for reactions and bursts of chat, checks the highlights and makes vertical Shorts. Download your favorites before the recording expires.</p>
+        <a class="text-link" href="/signup?next=%2Fapp%2Flive%2Fnew" data-live-entry><span data-copy="liveLink">Try live clipping free</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </article>
     </section>
-    <section class="container feature-benefits" aria-labelledby="steps-title">
-      <div class="section-heading"><h2 id="steps-title">One video in.<br><span class="muted-heading">Shorts out.</span></h2><a class="text-link" href="/how-it-works">See the workflow <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-      <div class="card-grid">
-        <article class="info-card"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><h3>Find the moments</h3><p>Relio looks across your chosen range for clips with a hook, context and a payoff. Review the suggestions and fine-tune the cuts.</p></article>
-        <article class="info-card"><svg class="icon" aria-hidden="true"><use href="#i-frame"/></svg><h3>Frame the story</h3><p>Choose a tracked vertical crop, fit the whole frame, or use a split layout. Review and adjust the framing before export.</p></article>
-        <article class="info-card"><svg class="icon" aria-hidden="true"><use href="#i-captions"/></svg><h3>Make captions yours</h3><p>Choose from seven caption styles, review the timing and text, then export vertical MP4s.</p></article>
-      </div>
-    </section>
-    <aside class="page-next container"><div><p class="eyebrow">FREE TO START</p><h2>Make your first Short in your browser.</h2></div><a class="button button-primary" href="/signup" data-cta>Try it free <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></aside>
+    <aside class="page-next container">
+      <div><p class="eyebrow" data-copy="upgrade">Paid plans from €9/month</p><h2 data-copy="offer">More footage. No watermark.</h2>
+        <p data-copy="paid">Start with 150 video minutes and 25 live hours a month.</p></div>
+      <a class="button button-primary" href="/pricing"><span data-copy="compare">Compare plans</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    </aside>
+    <dialog id="handoff" aria-labelledby="handoff-title">
+      <button id="close-handoff" aria-label="Close">×</button>
+      <h2 id="handoff-title" data-copy="continue">Continue on your computer</h2>
+      <form id="handoff-form">
+        <p data-copy="aboutLink">Relio runs on a computer. We’ll email a sign-in link and create a free account if you’re new.</p>
+        <label><span data-copy="email">Email address</span><input type="email" name="email" autocomplete="email" required></label>
+        <div id="human"></div>
+        <p id="handoff-error" role="alert"></p>
+        <button class="button button-primary" type="submit" data-copy="send">Email me a link</button>
+        <p class="terms"><span data-copy="agree">By continuing, you agree to our</span> <a href="/terms" data-copy="terms">Terms</a> <span data-copy="and">and</span> <a href="/privacy" data-copy="privacy">Privacy Policy</a>.</p>
+      </form>
+      <p id="handoff-sent" role="status" hidden data-copy="success">Check your inbox on your computer and open the link to sign in.</p>
+    </dialog>
   </main>
   <footer class="site-footer">
     <div class="container footer-top">

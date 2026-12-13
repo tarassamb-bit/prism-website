@@ -1,14 +1,14 @@
 // The Live screen: the Relio server records Twitch channels (watcher/), and this screen shows one at a time like Twitch does:
 // chat on the left, the stream on the right, a graph of the last five minutes underneath (green voice, orange chat, red hype,
 // with a marker for every clip), and the finished Shorts the server made from each spike, which play in a window over the page.
-import { parseChannel, PLATFORMS } from './twitch.js';
+import { parseChannel } from './twitch.js';
 
 const COLORS = { loud: '#34c759', chat: '#ff9f0a', hype: '#ff453a' };
 const ACTIVE = ['starting', 'recording', 'offline'];
 const STATE_TEXT = { starting: 'Starting…', recording: 'Recording', offline: 'Offline · waiting for the stream', stopped: 'Stopped', ended: 'Ended', error: 'Stopped' };
 let host = null, db = null, polling = null;
-let rows = [], clips = [], channels = [], selected = null, shownChannel = null, platform = 'twitch', typing = 0, fixed = null, goHome = null, goTo = null;
-let mountVersion = 0;
+let rows = [], clips = [], channels = [], selected = null, shownChannel = null, platform = 'twitch', fixed = null, goHome = null, goTo = null;
+let mountVersion = 0, refreshVersion = 0;
 // Where the pointer is over the graph (CSS pixels from its left), and what the last drawing mapped, for the hover readout.
 let hoverX = null, plotted = null;
 // The graph slides on smoothly between updates: it shows the time `lag` ms behind now, so new data arrives just as it's needed.
@@ -27,13 +27,26 @@ function setHtml(element, html) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-/** Stops what the recording screen runs in the background (updates, the graph, the typing prefix). */
-function unmount() { mountVersion++; clearInterval(polling); cancelAnimationFrame(frame); clearTimeout(typing); host = null; }
+/** Stops what the recording screen runs in the background (updates, the graph and the tour). */
+export function unmountLive() {
+  mountVersion++;
+  refreshVersion++;
+  clearTimeout(polling);
+  cancelAnimationFrame(frame);
+  if (host) {
+    host = null;
+    removeEventListener('resize', drawGraph);
+    tourHint();
+  }
+  channels = []; rows = []; clips = []; hoursAt = 0;
+  history = { login: null, seconds: new Map() };
+  lag = null; chatScale = null;
+}
 
 /** Live's home, like Home for projects: a card to start a recording and the recordings still kept, each opening
  * the recording screen through `open(key)` (null for a new one; "name" for Twitch, "kick/name" for Kick). */
 export async function mountLiveHome(element, dbGetter, open) {
-  unmount();
+  unmountLive();
   const version = mountVersion;
   element.innerHTML = '<section class="dashboard"><p id="live-home-loading" role="status">Loading recordings…</p></section>';
   const loading = element.querySelector('#live-home-loading');
@@ -77,7 +90,7 @@ export async function mountLiveHome(element, dbGetter, open) {
   element.innerHTML = `<section class="dashboard">
     <button class="start-card" data-live-open="">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 16.2a6 6 0 0 0 0-8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 19.1a10 10 0 0 0 0-14.2"/></svg>
-      <span class="start-text"><strong>Start a live recording</strong><span>Paste a Twitch or Kick channel. Relio records it and turns each big moment into a Short.</span></span>
+      <span class="start-text"><strong>Start a live recording</strong><span>Paste a Twitch or Kick channel. Relio records it and picks highlights for vertical Shorts.</span></span>
       <span class="start-arrow" aria-hidden="true">→</span></button>
     <div class="row between"><h2>Recordings</h2>${hours ? `<a class="muted small live-home-hours" href="/app/settings/plan">${hours.hours_used.toFixed(1)} of ${Math.round(hours.hours_allowed)} Live hours used this month</a>` : ''}</div>
     ${cards.length ? `<div class="grid">${cards.map(card).join('')}</div>`
@@ -90,7 +103,7 @@ export async function mountLiveHome(element, dbGetter, open) {
  * ("name" or "kick/name"; null for a new recording). `nav.home()` goes back to Live's home and `nav.open(key)` shows a
  * channel: a new recording opens its channel once started. A channel's screen shows only that channel. */
 export function mountLive(element, dbGetter, channel = null, nav = {}) {
-  unmount();
+  unmountLive();
   host = element;
   db = dbGetter;
   shownChannel = null;
@@ -103,59 +116,49 @@ export function mountLive(element, dbGetter, channel = null, nav = {}) {
     ${channel ? '' : `<div class="live-top">
       <div class="live-start">
         <h2 class="live-hero">Clip a live stream</h2>
-        <p class="live-lede">Relio records a Twitch or Kick channel on its server, even with this tab closed, and turns each big moment into a Short with captions.</p>
+        <p class="live-lede">Relio records a Twitch or Kick channel on its server, even with this tab closed, and looks for highlights in the audio and chat.</p>
         <form id="live-form" class="live-form">
-          <div class="live-field"><button type="button" class="live-prefix" id="live-prefix" title="Switch between Twitch and Kick">twitch.tv/</button>
-            <input id="live-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="channel name or link" aria-label="Twitch or Kick channel name or link"></div>
+          <div class="live-field"><select class="live-prefix" id="live-prefix" aria-label="Streaming platform"><option value="twitch">Twitch</option><option value="kick">Kick</option></select>
+            <input id="live-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="none" required placeholder="Channel name or link" aria-label="Twitch or Kick channel name or link"></div>
           <button class="button primary" type="submit">Start recording</button></form>
       </div>
       <aside id="live-hours" class="live-hours" hidden></aside>
     </div>`}
+    <p id="live-connection" class="muted small" role="status" hidden>Updates paused. Reconnecting…</p>
     <p id="live-notice" class="error small" role="alert" hidden></p>
     <div id="live-view"></div>
   </section>`;
   host.querySelector('#live-home')?.addEventListener('click', () => goHome());
   // The channel field: only on a new recording's screen.
   if (!channel) {
-    host.querySelector('#live-url').focus();
-    // The site in front of the name types itself out and deletes, Twitch then Kick, while the field is empty. Typing keeps
-    // the one showing, a pasted link picks its own, and clicking it switches.
     const input = host.querySelector('#live-url'), prefix = host.querySelector('#live-prefix');
-    platform = 'twitch';
-    const order = Object.keys(PLATFORMS);
-    const show = (name) => { platform = name; prefix.textContent = PLATFORMS[name].prefix; };
-    const still = () => input.value || document.activeElement === input || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    clearTimeout(typing);
-    let shown = PLATFORMS.twitch.prefix.length, dir = -1, at = 0;
-    const step = () => {
-      if (!host?.isConnected) return;
-      if (still()) { show(platform); typing = setTimeout(step, 400); return; }
-      const text = PLATFORMS[order[at]].prefix;
-      shown += dir;
-      prefix.textContent = text.slice(0, shown) || '\u200b';
-      if (dir < 0 && shown === 0) { at = (at + 1) % order.length; platform = order[at]; dir = 1; typing = setTimeout(step, 250); }
-      else if (dir > 0 && shown === PLATFORMS[order[at]].prefix.length) { dir = -1; typing = setTimeout(step, 2200); }
-      else typing = setTimeout(step, dir > 0 ? 80 : 45);
-    };
-    typing = setTimeout(step, 2200);
-    prefix.addEventListener('click', () => { show(order[(order.indexOf(platform) + 1) % order.length]); at = order.indexOf(platform); shown = PLATFORMS[platform].prefix.length; dir = -1; input.focus(); });
-    // A pasted link becomes just the channel name, since the field already shows the site.
+    platform = prefix.value;
+    prefix.addEventListener('change', () => { platform = prefix.value; input.focus(); });
     input.addEventListener('input', () => {
-      const channel = /[/.:]/.test(input.value) && parseChannel(input.value, platform);
-      if (channel) { input.value = channel.login; show(channel.platform); at = order.indexOf(platform); shown = PLATFORMS[platform].prefix.length; }
+      const parsed = /[/.:]/.test(input.value) && parseChannel(input.value, platform);
+      if (parsed) { input.value = parsed.login; platform = prefix.value = parsed.platform; }
     });
+    input.focus();
     host.querySelector('#live-form').addEventListener('submit', async (event) => {
       event.preventDefault();
-      const input = host.querySelector('#live-url');
-      if (await start(input.value)) input.value = '';
+      if (input.disabled) return;
+      const button = event.currentTarget.querySelector('[type=submit]');
+      button.disabled = prefix.disabled = input.disabled = true;
+      button.textContent = 'Starting…';
+      try { if (await start(input.value)) input.value = ''; }
+      catch { if (input.isConnected) notice('Couldn’t start recording. Check your connection and try again.'); }
+      finally { button.disabled = prefix.disabled = input.disabled = false; button.textContent = 'Start recording'; }
     });
   }
   // The tour runs by itself the first time someone opens Live on this device.
   tourDone = new Set();
   if (tourStep() === null) setTourStep(0);
-  clearInterval(polling);
-  refresh();
-  polling = setInterval(() => (host?.isConnected ? refresh() : clearInterval(polling)), 2500);
+  const version = mountVersion;
+  const poll = async () => {
+    await refresh();
+    if (host?.isConnected && mountVersion === version) polling = setTimeout(poll, 2500);
+  };
+  poll();
   addEventListener('resize', drawGraph);
   cancelAnimationFrame(frame);
   let last = 0;
@@ -183,7 +186,7 @@ async function showHours() {
   const line = host?.querySelector('#live-hours');
   if (!PLANS_ON || !line || Date.now() - hoursAt < 30_000) return;
   hoursAt = Date.now();
-  const { data, error } = await db().rpc('my_live_limits');
+  const { data, error } = await Promise.resolve(db().rpc('my_live_limits')).catch(() => ({ error: true }));
   const limits = !error && data?.[0];
   if (!limits) return;
   const out = limits.hours_used >= limits.hours_allowed;
@@ -193,20 +196,23 @@ async function showHours() {
     <span class="live-hours-num"><b>${limits.hours_used.toFixed(1)}</b> of ${Math.round(limits.hours_allowed)} h used</span>
     <div class="meter ${percent >= 85 ? 'warn' : ''}"><div style="width:${percent}%"></div></div>
     <span class="small ${out ? 'error' : 'muted'}">${out ? 'Used up. Buy more hours to keep recording.' : `Record up to ${limits.channels} ${limits.channels === 1 ? 'channel' : 'channels'} at once`}</span>
-    <span class="live-hours-actions"><a class="button ${out ? 'primary' : 'ghost'} small" href="/pricing?pack=live" data-pack="live">Buy 10 hours</a><a class="link small" href="/app/settings/plan">Your plan</a></span>`;
+    <span class="live-hours-actions"><a class="button ${out ? 'primary' : 'ghost'} small" href="/pricing?pack=live" data-pack="live">10 more hours · €3</a><a class="link small" href="/app/settings/plan">Your plan</a></span>`;
 }
 
 async function start(text) {
+  const version = mountVersion;
   const channel = parseChannel(text, platform);
   if (!channel) return notice('Paste a Twitch or Kick channel, like twitch.tv/name or kick.com/name.');
   const { login } = channel;
   notice('');
   const { data, error } = await db().from('live_sessions').insert({ login, platform: channel.platform }).select('id').single();
+  if (version !== mountVersion) return false;
   if (error) {
     hoursAt = 0;
     showHours();
     return notice(/channels? at once|already recording|Live hours/.test(error.message) ? error.message : 'The recording could not be started. Please try again.');
   }
+  window.prismTrack?.('live_started');
   selected = data.id;
   if (goTo) { goTo(selected); return true; }
   await refresh();
@@ -215,13 +221,25 @@ async function start(text) {
 
 /** The recordings still kept and their clips; the graph only for the channel on screen. */
 async function refresh() {
+  const request = ++refreshVersion;
+  const line = host?.querySelector('#live-connection');
+  try {
+    await loadRecording(request);
+    if (line && request === refreshVersion) line.hidden = true;
+  } catch {
+    if (line && request === refreshVersion) line.hidden = false;
+  }
+}
+
+async function loadRecording(request) {
   const client = db?.();
   if (!client) return;
   const [sessionRows, clipRows] = await Promise.all([
     client.from('live_sessions').select('id,login,platform,state,detail,buffered,chat,created').order('created', { ascending: false }),
     client.from('live_clips').select('id,session_id,at,why,duration,short,media_id').order('at', { ascending: false }),
   ]);
-  if (sessionRows.error || clipRows.error) return;
+  if (request !== refreshVersion) return;
+  if (sessionRows.error || clipRows.error) throw new Error('Recordings unavailable');
   // Everything new is gathered first and swapped in at once: the graph is never drawn from a list that has no graph yet.
   const nextRows = sessionRows.data;
   // One tab per recording (its id): recording a channel again starts a new tab, not the old one.
@@ -233,10 +251,11 @@ async function refresh() {
   const current = nextChannels.find((c) => c.login === nextSelected)?.row;
   if (current) {
     const graph = await client.from('live_sessions').select('graph').eq('id', current.id).single();
+    if (request !== refreshVersion) return;
     const raw = graph.data?.graph ?? channels.find((c) => c.row.id === current.id)?.row.graph ?? null;
     // The newest seconds are still filling in on the server and change on the next update: shown only once they are final.
     current.graph = raw?.loud?.length > 3 && !raw.trimmed ? { ...raw, loud: raw.loud.slice(0, -3), chat: raw.chat.slice(0, -3), hype: raw.hype.slice(0, -3), trimmed: true } : raw;
-    if (history.login !== current.login) { history = { login: current.login, seconds: new Map() }; chatScale = null; }
+    if (history.login !== current.id) { history = { login: current.id, seconds: new Map() }; chatScale = null; }
     current.graph?.loud?.forEach((loud, i) => history.seconds.set(Math.round(current.graph.start / 1000) + i, { loud, chat: current.graph.chat[i], hype: current.graph.hype[i] }));
     // Only the window on screen and a little margin are kept.
     const oldest = Math.round(Date.now() / 1000) - 400;
@@ -300,12 +319,12 @@ function render() {
   }
   if (!current) {
     shownChannel = null;
-    view.innerHTML = `<div class="live-empty">${demoGraph()}
+    setHtml(view, `<div class="live-empty">${demoGraph()}
       <ol class="live-steps">
-        <li><strong>Paste a channel</strong><span>Recording starts as soon as the stream is live, and waits while it's offline.</span></li>
+        <li><strong>Paste a channel</strong><span>If the channel is offline, Relio waits up to 30 minutes.</span></li>
         <li><strong>Relio follows every second</strong><span>Voice, chat and hype are measured as the stream runs.</span></li>
-        <li><strong>Shorts appear here</strong><span>Each spike becomes a 9:16 Short with captions, about a minute later.</span></li>
-      </ol></div>`;
+        <li><strong>Shorts appear here</strong><span>Relio checks each peak and skips weak or repeated moments. Download the highlights you want to keep.</span></li>
+      </ol></div>`);
     return;
   }
   const active = ACTIVE.includes(current.state);
@@ -317,7 +336,7 @@ function render() {
     const dark = (document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
     view.innerHTML = `<div class="live-head"><span class="live-title"><strong>${esc(current.login)}</strong><span id="live-state" class="live-pill"></span></span>
         <span id="live-meta" class="muted small"></span>
-        <button class="button ghost" id="live-stop">Stop recording</button><button class="button ghost danger" id="live-delete">Delete</button></div>
+        <button class="button primary" id="live-replay" hidden>Clip last 30 s</button><button class="button ghost" id="live-stop">Stop recording</button><button class="button ghost danger" id="live-delete">Delete</button></div>
       ${active ? `<div class="live-stage">
         ${current.platform === 'kick'
           ? `<iframe class="live-chat" title="Kick chat" src="https://kick.com/popout/${encodeURIComponent(current.login)}/chat"></iframe>
@@ -338,10 +357,28 @@ function render() {
     canvas.addEventListener('pointerdown', (event) => { hoverX = event.clientX - canvas.getBoundingClientRect().left; drawGraph(); });
     canvas.addEventListener('pointerleave', () => { hoverX = null; drawGraph(); });
     view.querySelector('#live-delete').addEventListener('click', () => remove(channel.login));
+    view.querySelector('#live-replay').addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        // The server checks the owner, the buffer, the 30 s cooldown and the daily limit, and explains any refusal.
+        const { error } = await db().rpc('request_live_replay', { p_session: current.id });
+        if (error) throw error;
+        if (button.isConnected) { notice(''); await refresh(); }
+      } catch (error) {
+        if (button.isConnected) notice(error?.message || 'Couldn’t clip this moment. Try again.');
+      } finally { button.disabled = false; }
+    });
     view.querySelector('#live-stop').addEventListener('click', async (event) => {
-      event.currentTarget.disabled = true;
-      await db().from('live_sessions').update({ state: 'stopped' }).eq('id', current.id);
-      refresh();
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const { error } = await db().from('live_sessions').update({ state: 'stopped' }).eq('id', current.id);
+        if (error) throw error;
+        if (button.isConnected) { notice(''); await refresh(); }
+      } catch {
+        if (button.isConnected) notice('Couldn’t stop the recording. Try again.');
+      } finally { button.disabled = false; }
     });
   }
   const pill = view.querySelector('#live-state');
@@ -349,18 +386,20 @@ function render() {
   pill.className = `live-pill ${current.state === 'recording' ? 'on' : ''}`;
   view.querySelector('#live-meta').textContent = current.state === 'recording' ? `${Math.floor(current.buffered / 60)} of 15 min kept${current.chat ? ' · chat connected' : ' · chat not connected'}` : '';
   view.querySelector('#live-stop').hidden = !active;
-  // Only finished Shorts show: one being made appears once it's ready.
-  const own = clips.filter((c) => channel.ids.has(c.session_id) && c.short?.state === 'ready');
+  view.querySelector('#live-replay').hidden = !(current.state === 'recording' && current.buffered >= 30);
+  // In-progress moments can still be rejected by the editor.
+  const own = clips.filter((c) => channel.ids.has(c.session_id) && ['ready', 'requested', 'making', 'failed'].includes(c.short?.state));
   const ready = own.filter((c) => c.short.state === 'ready');
-  view.querySelector('#live-count').textContent = ready.length ? `${ready.length} ready · ${ACTIVE.includes(current.state) ? 'kept until a day after the recording stops' : 'deleted a day after the recording stopped'}` : '';
+  const checking = own.filter((c) => ['requested', 'making'].includes(c.short.state)).length;
+  view.querySelector('#live-count').textContent = [`${ready.length} ready`, checking && `${checking} in review`, ready.length && 'Download now · temporary storage'].filter(Boolean).join(' · ');
   const problem = current.detail ? `<p class="error">${esc(current.detail)}</p>` : '';
   const list = view.querySelector('#live-clips');
   const changed = setHtml(list, problem + (own.length === 0
-    ? `<p class="muted small">${active ? 'No Shorts yet. Each spike becomes a finished Short with captions about a minute later.' : 'No Shorts.'}</p>`
+    ? `<p class="muted small">${active ? 'Listening for a reaction or a burst of chat. Only distinct highlights make the cut.' : 'No Shorts.'}</p>`
     : `<div class="live-short-grid">${own.map((c) => {
       const s = c.short;
       const poster = s.state === 'ready' ? `<img src="${esc(s.poster)}" alt="" loading="lazy"><span class="play" aria-hidden="true">▶</span>`
-        : `<span class="live-short-wait">${s.state === 'making' ? '<span class="spinner" aria-hidden="true"></span>Making the Short…' : 'This Short couldn’t be made.'}</span>`;
+        : `<span class="live-short-wait">${s.state === 'requested' ? '<span class="spinner" aria-hidden="true"></span>Saving the last 30 s…' : s.state === 'making' ? '<span class="spinner" aria-hidden="true"></span>Checking this moment…' : 'This Short couldn’t be made.'}</span>`;
       return `<button class="live-short" data-live-play="${c.id}" ${s.state === 'ready' ? '' : 'disabled'} aria-label="Play ${esc(s.title ?? c.why)}">
         <span class="live-short-poster">${poster}</span>
         <strong>${esc(s.title ?? c.why)}</strong><span class="muted small">${clock(Date.parse(c.at))} · ${esc(c.why)}${s.state === 'ready' ? ` · ${Math.round(c.duration)} s` : ''}</span></button>`;
@@ -393,9 +432,9 @@ async function remove(login) {
 
 // The Live tour: a ring around the real thing to use and a bubble next to it. Each step moves on only once it's done.
 const TOUR = [
-  { target: '#live-form', text: 'Paste a Twitch channel here, like <strong>twitch.tv/name</strong>, and press <strong>Start recording</strong>. Relio records it on its server, even after you close this tab.' },
+  { target: '#live-form', text: 'Paste a Twitch or Kick channel here, like <strong>twitch.tv/name</strong>, and press <strong>Start recording</strong>. Relio records it on its server, even after you close this tab.' },
   { target: '#live-graph', text: 'This graph shows the last five minutes: <span style="color:#34c759">green</span> voice, <span style="color:#ff9f0a">orange</span> chat, <span style="color:#ff453a">red</span> hype. Point at it to see any second.' },
-  { target: '#live-clips', text: 'When the stream gets much louder or chat explodes, a finished Short with captions appears here about a minute later. Waiting for a big moment…' },
+  { target: '#live-clips', text: 'Relio checks peaks in sound and chat for highlights. You can leave this page while it works.' },
   { target: '.live-short:not(:disabled)', text: 'Your first Short is ready. Click it to watch it, and download it from there.' },
 ];
 const TOUR_KEY = 'relio-live-tour';
@@ -467,7 +506,10 @@ function play(clip) {
     button.disabled = true;
     button.textContent = 'Downloading…';
     try {
-      const blob = await (await fetch(clip.short.video)).blob();
+      const response = await fetch(clip.short.video);
+      if (!response.ok) throw new Error('Short unavailable');
+      const blob = await response.blob();
+      if (!blob.size) throw new Error('Empty download');
       const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${clip.short.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Relio Short'}.mp4` });
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
@@ -495,7 +537,7 @@ function drawGraph() {
   ctx.clearRect(0, 0, width, height);
   // The drawn graph comes from the page's history of seconds, continuous from oldest to newest.
   let graph = current?.graph;
-  if (graph?.loud?.length && history.login === current.login && history.seconds.size) {
+  if (graph?.loud?.length && history.login === current.id && history.seconds.size) {
     const keys = [...history.seconds.keys()];
     const first = Math.min(...keys), last = Math.max(...keys);
     const loud = [], chatList = [], hype = [];

@@ -40,16 +40,20 @@
     const price = el('p', 'price', tier.price ?? '…');
     price.setAttribute('aria-live', 'polite');
     const per = el('span', '', ' / month');
+    price.append(per);
     const list = el('ul');
     for (const feature of tier.features) list.append(el('li', '', feature));
     const button = el('button', tier.badge ? 'button button-primary' : 'button button-secondary', 'Subscribe');
     button.type = 'button';
-    button.addEventListener('click', () => void subscribe(tier));
+    button.addEventListener('click', () => {
+      window.prismTrack?.('plan_selected');
+      void subscribe(tier);
+    });
     card.append(top, el('p', '', tier.description), price);
     if (tier.trialLabel) card.append(el('p', 'card-eyebrow', tier.trialLabel.toUpperCase()));
     card.append(list, button);
     grid.append(card);
-    return { tier, price, per, button };
+    return { tier, button };
   });
 
   function label() {
@@ -112,7 +116,7 @@
       hasPlan = await checkPlan();
       if (hasPlan) {
         label();
-        location.href = '/app/settings/plans';
+        location.href = '/app/settings/plan';
         return;
       }
       await pay({ kind: 'plan', tier: tier.id, withPack });
@@ -148,14 +152,25 @@
       const dialog = document.createElement('dialog');
       dialog.className = 'bump';
       dialog.innerHTML = `<form method="dialog" class="bump-body">
-          <p class="card-eyebrow">ONE MORE THING</p>
-          <h3>Need more minutes this month?</h3>
+          <h3 id="order-title">${tier.name} · ${tier.price} / month</h3>
+          <p>Renews monthly until you cancel in Settings › Plan.</p>
           <label class="bump-option"><input type="checkbox" name="pack">
             <span><strong>Add ${pack.minutes} extra video minutes for ${pack.price}</strong>
             <span class="muted">On top of ${tier.name}, until ${until()}. Paid once, no subscription.</span></span></label>
+          <strong aria-live="polite" data-total></strong>
           <div class="bump-actions"><button class="button button-secondary" value="cancel" type="submit">Back</button>
             <button class="button button-primary" value="go" type="submit">Continue to checkout</button></div>
         </form>`;
+      dialog.setAttribute('aria-labelledby', 'order-title');
+      const extra = dialog.querySelector('[name=pack]');
+      const total = dialog.querySelector('[data-total]');
+      const euros = (value) => Number(value.replace('€', ''));
+      const updateTotal = () => {
+        const amount = euros(tier.price) + (extra.checked ? euros(pack.price) : 0);
+        total.textContent = `Due today · €${amount.toFixed(2)} before tax`;
+      };
+      extra.addEventListener('change', updateTotal);
+      updateTotal();
       document.body.append(dialog);
       dialog.addEventListener('close', () => {
         const go = dialog.returnValue === 'go';
@@ -182,13 +197,13 @@
       for (const item of Array.isArray(value) ? value : [value]) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value: String(item) }));
     }
     document.body.append(form);
+    window.prismTrack?.('checkout_opened');
     form.submit();
   }
 
   async function start() {
     user = (await db?.auth.getSession().catch(() => null))?.data?.session?.user ?? null;
     hasPlan = await checkPlan();
-    for (const { price, per } of cards) price.append(per);
     label();
     say('');
     // /pricing?pack=minutes or ?pack=live (from the app, when minutes or Live hours run out): straight to that pack's checkout.
@@ -198,7 +213,7 @@
     const wantedPlan = cards.find((c) => c.tier.id === query.get('plan'))?.tier;
     // Back from WayForPay's page must not start the purchase again.
     if (wanted || wantedPlan) history.replaceState(null, '', '/pricing');
-    if (wanted) await buyPack(wanted === 'live' ? 'live' : 'minutes');
+    if (wanted === 'live' || wanted === 'minutes') await buyPack(wanted);
     else if (wantedPlan) await subscribe(wantedPlan);
   }
 

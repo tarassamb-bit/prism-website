@@ -287,6 +287,29 @@ ${JSON.stringify(payload)}`;
   return scores;
 }
 
+/** Repeated teasers, recaps and retakes can land in different batches. Compare
+ * runs of four words so two clips on the same topic can still tell different stories. */
+export function distinctStories(clips, cues, excluding = []) {
+  const fingerprint = ({ start, end }) => {
+    const words = cues.filter((c) => c.start + c.duration / 2 >= start && c.start + c.duration / 2 < end)
+      .flatMap((c) => T.tokens(c.text));
+    if (words.length < 14) return null;
+    return new Set(words.slice(3).map((_, i) => words.slice(i, i + 4).join(' ')));
+  };
+  const seen = excluding.map(fingerprint).filter(Boolean);
+  return clips.filter((clip) => {
+    const phrases = fingerprint(clip);
+    if (!phrases) return true;
+    if (seen.some((previous) => {
+      let shared = 0;
+      for (const phrase of phrases) if (previous.has(phrase)) shared++;
+      return shared >= 8 && shared / Math.min(previous.size, phrases.size) >= 0.8;
+    })) return false;
+    seen.push(phrases);
+    return true;
+  });
+}
+
 /** Shortlists the best-ranked windows, asks for exact clips inside them, then lets one editor pass choose. */
 async function refine(ranked, windows, source, cues, interval, targetDuration, count, configuration, excluding, guidance, progress, signal) {
   // Long recordings need a deeper shortlist, or good moments ranked just below the cap are never refined.
@@ -322,7 +345,9 @@ async function refine(ranked, windows, source, cues, interval, targetDuration, c
   const failures = outcomes.filter((o) => o.error).map((o) => o.error);
   if (allClips.length === 0 && failures.length === detailBatches.length && failures.length > 0) throw failures[0];
   if (allClips.length === 0) throw new GeminiError(excluding.length === 0 ? 'noStrongClips' : 'noDistinctClips');
-  const pool = strongestOrBest(allClips, interval, targetDuration, count * 2 + 2, excluding);
+  const rankedClips = strongestOrBest(allClips, interval, targetDuration, allClips.length, excluding);
+  const pool = distinctStories(rankedClips, cues, excluding).slice(0, count * 2 + 2);
+  if (!pool.length) throw new GeminiError('noDistinctClips');
   if (pool.length <= 1) return pool;
   progress(0.95, 'Relio AI · final edit: picking the best distinct stories');
   const chosen = await batchedFinalCut(pool, count, (part, share) => finalCut(part, cues, share, guidance, configuration, signal, { source, heard: notes }));

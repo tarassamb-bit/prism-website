@@ -42,7 +42,9 @@ function page({ user = { id: 'user-1', email: 'a@b.c' }, plan = null, search = '
       if (tag === 'dialog') {
         node.showModal = () => queueMicrotask(() => { node.returnValue = state.packChoice; node.events.close(); });
         node.remove = () => {};
-        node.querySelector = () => ({ checked: true });
+        node.extra = Object.assign(new Element(), { checked: true });
+        node.total = new Element();
+        node.querySelector = (selector) => selector === '[name=pack]' ? node.extra : node.total;
       }
       return node;
     },
@@ -78,6 +80,10 @@ function page({ user = { id: 'user-1', email: 'a@b.c' }, plan = null, search = '
     p.button('Creator').events.click();
     await settle();
     assert.deepEqual(p.requests.map((r) => [r.url, r.body]), [['/api/pay?action=checkout', { kind: 'plan', tier: 'creator', withPack: true }]]);
+    assert.match(p.state.dialog.total.textContent, /€30.00/);
+    p.state.dialog.extra.checked = false;
+    p.state.dialog.extra.events.change();
+    assert.match(p.state.dialog.total.textContent, /€25.00/);
     const form = p.forms[0];
     assert.equal(form.action, 'https://secure.wayforpay.com/pay');
     assert.equal(form.method, 'POST');

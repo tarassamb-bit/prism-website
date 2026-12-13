@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { compatibleTranscript } from './shortmaker.js';
+import { compatibleTranscript, selectionGuidance } from './shortmaker.js';
 
 const code = await readFile(new URL('./shortmaker.js', import.meta.url), 'utf8');
 const start = code.indexOf('export async function analyze(');
@@ -24,8 +24,8 @@ async function run(language, cached) {
     select: async (_source, transcript) => { calls.selected = transcript; throw endOfTest; },
   };
   const transcripts = { cuesCovering: (value, start, end) => value && value.start <= start && value.end >= end ? value.cues : null };
-  const analyze = new Function('compatibleTranscript', 'regionInterval', 'autoCount', 'T', 'S', 'maxShorts', 'SELECTION_GUIDANCE', 'VIDEO_TYPE_TITLES', 'GeminiError',
-    `${body}\nreturn analyze;`)(compatibleTranscript, () => ({ start: 0, end: 20 }), () => 1, transcripts, selection, () => 20, {}, {}, Error);
+  const analyze = new Function('compatibleTranscript', 'regionInterval', 'autoCount', 'T', 'S', 'maxShorts', 'selectionGuidance', 'VIDEO_TYPE_TITLES', 'GeminiError',
+    `${body}\nreturn analyze;`)(compatibleTranscript, () => ({ start: 0, end: 20 }), () => 1, transcripts, selection, () => 20, selectionGuidance, {}, Error);
   await assert.rejects(analyze({ duration: 20, hasAudio: true }, {}, {
     region: 'entireVideo', count: 1, duration: 15, language, cachedTranscript: cached,
     onTranscript: async (value) => calls.checkpoints.push(value),

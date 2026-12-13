@@ -18,13 +18,13 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 
 function harness(overrides = {}) {
   const state = { project: { id: 'p', title: 'Talk', media: [{ id: 'm' }], segments: [1, 2].map((id) => ({ id, mediaId: 'm', duration: 1 })) }, task: null };
-  const calls = { saved: [], recorded: [], counted: [], errors: [], dialogs: [] };
+  const calls = { saved: [], recorded: [], counted: [], errors: [], dialogs: [], tracked: [] };
   const context = {
     state, AbortController, setInterval, clearInterval, Date, console, structuredClone,
     STALL_MS: 45000, uuid: () => 'run', accessToken() {}, accountToken: () => async () => 'fixture-only', userId: () => 'test-account', localDay: () => '2026-11-15',
     beginTask: () => (state.task = { controller: new AbortController() }),
     endTask: (task) => { if (state.task === task) state.task = null; },
-    setTask() {}, track() {}, lengthBucket: () => '<10 min', exportSettings: () => ({}), sourceFor: async () => ({}),
+    setTask() {}, track: (...args) => calls.tracked.push(args), failureReason: () => 'ai_error', lengthBucket: () => '<10 min', exportSettings: () => ({}), sourceFor: async () => ({}),
     render: async () => new Blob(['mp4']), uniqueName: async (_, name) => name,
     safeName: (name) => name, esc: (s) => s,
     saveFile: async (_, blob, name) => calls.saved.push(name),
@@ -119,6 +119,20 @@ test('project bookkeeping failure does not hide saved files or skip export histo
   assert.match(h.calls.errors[0][1], /files were saved/i);
 });
 
+test('failure reasons are the ones the analytics data check allows', async () => {
+  const { GeminiError, StageFailure, ShortMakerError } = await import('../engine/gemini.js');
+  const context = vm.createContext({ GeminiError, StageFailure, ShortMakerError });
+  vm.runInContext(section('function failureReason(', '\nfunction reportGenerationError('), context);
+  const allowed = read('supabase/migrations/202612130003_analysis_outcomes.sql').match(/data ->> 'reason' in \(([^)]*)\)/)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
+  const cases = [
+    [new GeminiError('noStrongClips'), 'no_clips'], [new GeminiError('musicVideo'), 'music'], [new GeminiError('usageLimit', 429), 'limit'],
+    [new StageFailure('Transcribing', new GeminiError('request', 503)), 'ai_busy'], [new GeminiError('request', 400), 'ai_error'],
+    [new GeminiError('request', 401), 'sign_in'], [new ShortMakerError('noVideo'), 'video'], [new Error('x'), 'other'],
+  ];
+  for (const [error, reason] of cases) assert.equal(context.failureReason(error), reason);
+  for (const [, reason] of cases) assert.ok(allowed.includes(reason), reason);
+});
+
 test('transcript checkpoints are persisted before a later AI failure', async () => {
   const checkpoint = { start: 0, end: 60, cues: [] };
   let durable = null;
@@ -129,6 +143,7 @@ test('transcript checkpoints are persisted before a later AI failure', async () 
   await h.context.runShorts(h.state.project.media[0], {}, 'hash', 1);
   assert.deepEqual(durable, checkpoint);
   assert.equal(h.calls.errors[0][0].message, 'AI unavailable');
+  assert.equal(JSON.stringify(h.calls.tracked.at(-1)), JSON.stringify(['analysis_failed', { length: '<10 min', reason: 'ai_error' }]));
 });
 
 test('a stale cancelled generation cannot persist a late transcript checkpoint', async () => {
@@ -147,6 +162,7 @@ test('a stale cancelled generation cannot persist a late transcript checkpoint',
   assert.equal(analyzed, true);
   assert.equal(writes, 0);
   assert.equal(h.state.project.transcripts, undefined);
+  assert.equal(JSON.stringify(h.calls.tracked.at(-1)), JSON.stringify(['analysis_cancelled', { length: '<10 min' }]));
 });
 
 test('file writing aborts its stream when cancellation happens during write', async () => {

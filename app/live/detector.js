@@ -1,36 +1,38 @@
-// Spots likely clip moments in a live stream without any AI: the stream suddenly gets much louder, or chat suddenly much busier,
-// than over the last three minutes. The idea follows PeakCut's live clipper (MIT, github.com/haziqahmedqasmi/PeakCut).
-// A moment needs more than double the usual loudness or chat (120% up), and at most one every two minutes: fewer, bigger clips.
-const BASE = 180, RECENT_LOUD = 6, RECENT_CHAT = 8, SKIP = 10, JUMP = 1.2, COOLDOWN = 120, WARMUP = 60;
+// Adapted from PeakCut's live clipper (MIT, github.com/haziqahmedqasmi/PeakCut).
+// Compare recent activity with the previous three minutes, leaving a gap before the reaction.
+const BASE = 180, SKIP = 10, COOLDOWN = 120, WARMUP = 60;
 
 export class Detector {
   constructor() { this.level = []; this.chat = []; this.lastMoment = -Infinity; }
 
-  /** Loudness for whole second `second` of the stream (counted from its start), in dB. */
   loudness(second, db) { this.level[second] = 10 ** (db / 20); }
-
-  /** One chat message during `second`. */
   message(second) { this.chat[second] = (this.chat[second] ?? 0) + 1; }
 
-  /** At stream second `now`: { at, why } for a new moment, or null. A moment is at most one per two minutes. */
   check(now) {
     if (now < WARMUP || now - this.lastMoment < COOLDOWN) return null;
-    const mean = (list, from, to) => {
-      let sum = 0, n = 0;
-      for (let s = Math.max(0, from); s < to; s++) if (list[s] !== undefined) { sum += list[s]; n++; }
-      return n ? sum / n : null;
-    };
+    const before = Math.max(0, now - BASE);
+    const average = (samples) => samples.reduce((sum, v) => sum + v, 0) / Math.max(1, samples.length);
+    const history = this.level.slice(before, now - SKIP).filter(Number.isFinite);
+    const recent = this.level.slice(now - 6, now).filter(Number.isFinite);
+    const base = average(history);
+    // Don't spend a clip on an isolated click, near-silence or an incomplete buffer.
+    const sustained = history.length >= 20 && base >= 0.001 && recent.filter((v) => v > base * 1.5).length >= 2;
+    const gain = sustained ? average(recent) / base : 0;
+    const rate = (from, to) => this.chat.slice(from, to).reduce((sum, n) => sum + n, 0) / (to - from);
+    const usual = rate(before, now - SKIP), chat = rate(now - 8, now);
+    // A smaller reaction backed by both signals matters even on channels with quieter chat.
+    const together = gain >= 1.65 && chat >= Math.max(0.75, usual * 1.75);
+    const loud = gain >= 2.2 || together;
+    const busy = chat >= Math.max(1.5, usual * 2.2) || together;
+    if (!loud && !busy) return null;
     const why = [];
-    const base = mean(this.level, now - BASE, now - SKIP), current = mean(this.level, now - RECENT_LOUD, now);
-    if (base && current !== null && current / base - 1 >= JUMP) why.push(`${Math.round((current / base - 1) * 100)}% louder`);
-    // Seconds without a message count as zero for chat.
-    const rate = (from, to) => { let n = 0; for (let s = Math.max(0, from); s < to; s++) n += this.chat[s] ?? 0; return n / Math.max(1, to - Math.max(0, from)); };
-    if (this.chat.length > 0) {
-      const chatBase = rate(now - BASE, now - SKIP), chatNow = rate(now - RECENT_CHAT, now);
-      if (chatNow >= Math.max(1.5, chatBase * (1 + JUMP))) why.push(`chat ${chatBase > 0 ? `${(chatNow / chatBase).toFixed(1)}×` : 'burst'}`);
-    }
-    if (why.length === 0) return null;
+    if (loud) why.push(`${Math.round((gain - 1) * 100)}% louder`);
+    if (busy) why.push(`chat ${usual > 0 ? `${(chat / usual).toFixed(1)}×` : 'burst'}`);
+    // Use the peak second for the frame and cut, not the end of the downloaded segment.
+    const samples = loud ? this.level : this.chat;
+    let peak = now - 1;
+    for (let t = now - (loud ? 6 : 8); t < now; t++) if ((samples[t] ?? 0) > (samples[peak] ?? 0)) peak = t;
     this.lastMoment = now;
-    return { at: now, why: why.join(' · ') };
+    return { at: peak + 0.5, why: why.join(' · ') };
   }
 }

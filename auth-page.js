@@ -12,7 +12,9 @@
   const params = new URLSearchParams(location.search);
   const mode = params.get('mode') === 'signup' || document.body.dataset.authPage === 'signup' ? 'signup' : 'signin';
   const reset = params.get('mode') === 'reset' || location.hash.includes('type=recovery');
-  window.prismAuth.mount(root, { db, mode, redirectTo: location.origin + '/app/', onSignedIn: () => location.replace(next) });
+  // Preserve a selected plan or workflow when the confirmation link opens in a new tab.
+  const destination = /^\/(?:app\/(?:live\/new|create)|pricing\?plan=(?:tier1|creator|studio))$/.test(next) ? next : '/app/';
+  window.prismAuth.mount(root, { db, mode, redirectTo: location.origin + destination, onSignedIn: () => location.replace(next) });
   // Already signed in: straight on (except when choosing a new password from the email link). On sign-up, say who is
   // signed in instead, so making a new account never silently opens the old one.
   if (!reset) db.auth.getSession().then(async ({ data }) => {

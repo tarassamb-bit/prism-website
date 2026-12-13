@@ -35,7 +35,7 @@ export function elements(segment) {
     if (!highlightsWords(style) || page.words.length < 2) { add(page.text, page.start - CAPTION_LEAD, page.end - page.start, center, style, scale, null, pops); continue; }
     page.words.forEach((word, index) => {
       const from = (index === 0 ? page.start : word.start) - CAPTION_LEAD;
-      const to = index + 1 < page.words.length ? page.words[index + 1].start : page.end;
+      const to = (index + 1 < page.words.length ? page.words[index + 1].start : page.end) - CAPTION_LEAD;
       // Only a new page pops; the moving highlight inside it must not bounce on every word.
       add(page.text, from, Math.max(0.01, to - from), center, style, scale, index, pops && index === 0);
     });
@@ -75,9 +75,10 @@ export function pages(cues, words, style) {
   }
   // In time order, so each page closes when the next opens and two lines never show at once.
   result.sort((a, b) => a.start - b.start);
-  // Each page stays up until the next one starts, so there is never a gap between captions; the last one lingers briefly.
+  // Bridge conversational pauses, but clear stale captions during long silent scenes.
   result.forEach((page, index) => {
-    page.end = index + 1 < result.length ? Math.max(page.start + 0.05, result[index + 1].start) : page.end + 0.35;
+    const next = result[index + 1];
+    page.end = next && next.start - page.end <= 2 ? Math.max(page.start + 0.05, next.start) : page.end + 0.35;
   });
   return result;
 }

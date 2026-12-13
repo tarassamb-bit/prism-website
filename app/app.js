@@ -13,7 +13,7 @@ import { hintFor, TOUR_STEPS } from './tour.js';
 import { addSample, estimateLeft } from './eta.js';
 import { configureSync, requestSync, syncStatus, onSyncStatus } from './sync.js';
 import { uploadVideo, downloadVideo, removeVideos, removeAllVideos, cloudUsage, CloudVideoError } from './cloudvideo.js';
-import { mountLive, mountLiveHome } from './live/live.js';
+import { mountLive, mountLiveHome, unmountLive } from './live/live.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -90,7 +90,7 @@ function renderUsage() {
   badge.textContent = state.usage ? `${Math.ceil(state.usage.used)} of ${Math.floor(state.usage.allowance)} min used` : '';
 }
 
-// Free accounts: an Upgrade button in the top bar and, on Home, the "Most popular" plan with a button straight to its checkout.
+// Free accounts: an Upgrade button in the top bar and, on Home, the featured plan with a button straight to its checkout.
 function renderUpsell() {
   const free = freePlan();
   const top = $('#upgrade-button');
@@ -273,6 +273,7 @@ async function boot() {
 }
 
 function setScreen(screen) {
+  if (state.screen === 'live' && screen !== 'live') unmountLive();
   state.screen = screen;
   const title = screen === 'editor' ? (state.project?.title ?? 'Editor') : SCREEN_TITLES[screen];
   const heading = $('#screen-title');
@@ -907,6 +908,9 @@ function renderCreate() {
         ${c.region === 'custom' ? `<div class="settings-row"><label>Start (minutes) <input id="from" type="number" min="0" step="any" value="${c.customStart}"></label>
           <label>End (minutes) <input id="to" type="number" min="0" step="any" value="${c.customEnd}"></label></div>
           <p class="muted small">${problem ? esc(problem) : `Analyze ${clock(c.customStart * 60)} to ${clock(c.customEnd * 60)} · ${clock((c.customEnd - c.customStart) * 60)} selected`}</p>` : ''}
+        <label>What should Relio look for? <span class="muted small">Optional</span>
+          <input type="text" id="clip-focus" maxlength="160" placeholder="Funny reactions, pricing advice, a comeback…" value="${esc(c.focus ?? '')}" aria-describedby="focus-help"></label>
+        <p id="focus-help" class="muted small">Relio AI prioritizes moments that match your topic. Leave blank for the strongest highlights overall.</p>
         <p class="muted small">Relio will suggest ${many} ${long} in ${where}.</p></div>
       ${actions('<button class="button ghost" data-create="different">← Back</button>', `<button class="button primary" data-create="next" ${problem ? 'disabled' : ''}>Next: Captions →</button>`)}`;
   } else if (c.step === 3) {
@@ -925,6 +929,7 @@ function renderCreate() {
   $('#short-count')?.addEventListener('change', (event) => { c.count = Number(event.target.value); renderCreate(); $('#short-count')?.focus(); });
   $('#length')?.addEventListener('change', (event) => { c.duration = Number(event.target.value); renderCreate(); $('#length')?.focus(); });
   $('#region')?.addEventListener('change', (event) => { c.region = event.target.value; renderCreate(); $('#region')?.focus(); });
+  $('#clip-focus')?.addEventListener('input', (event) => { c.focus = event.target.value; });
   $('#language')?.addEventListener('change', (event) => { c.language = event.target.value; });
   for (const [id, key] of [['#from', 'customStart'], ['#to', 'customEnd']]) {
     $(id)?.addEventListener('change', (event) => { c[key] = event.target.value === '' ? NaN : Number(event.target.value); renderCreate(); $(id)?.focus(); });
@@ -943,7 +948,7 @@ async function createAction(action) {
   } else if (action === 'make') {
     state.project = c.project;
     makeShorts(c.media, {
-      count: c.count, duration: c.duration, region: c.region, videoType: c.videoType, captionStyle: c.style, language: c.language,
+      count: c.count, duration: c.duration, region: c.region, videoType: c.videoType, captionStyle: c.style, language: c.language, focus: c.focus,
       customStart: c.customStart * 60, customEnd: c.customEnd * 60,
     });
     return;
@@ -1635,7 +1640,7 @@ async function makeShorts(media, options) {
   const left = Math.max(0, (state.usage?.allowance ?? 0) - (state.usage?.used ?? 0));
   if (check.charge > left) {
     track('limit_reached');
-    return showError('Not enough minutes', `This re-analysis needs ${Math.floor(check.charge)} min, but you have ${Math.floor(left)} min left. Ask for a promo code to get more, then enter it in Usage.`, 'limit');
+    return showError('Not enough minutes', `This re-analysis needs ${Math.floor(check.charge)} min, but you have ${Math.floor(left)} min left. Add minutes or choose a plan with a larger allowance.`, 'limit');
   }
   confirmRerun(media, options, { key, minutes, check });
 }
@@ -1678,7 +1683,7 @@ async function runShorts(media, options, key, minutes, run = uuid()) {
     usage: { video: key, minutes, day: localDay(), run },
     onRetry: (message) => { if (state.task === task) setTask(message); },
   };
-  let missed = 0, made = false;
+  let missed = 0, made = false, started = false, failed = null;
   const retry = (count) => runShorts(media, { ...options, count }, key, minutes, run);
   try {
     // The server refuses an over-limit run too; checking first spares a request that can't succeed.
@@ -1691,9 +1696,10 @@ async function runShorts(media, options, key, minutes, run = uuid()) {
         : `This video is ${Math.ceil(minutes)} min long, but you have ${Math.floor(left)} of your ${Math.floor(u.allowance)} minutes left. A video you already used doesn't count again. ${PLANS_ON ? 'Buy 100 extra minutes for this month, pick a bigger plan, or enter a promo code in Settings › Usage.' : 'Ask for a promo code to get more, then enter it in Settings › Usage.'}`);
     }
     track('analysis_started', { length: lengthBucket(minutes) });
+    started = true;
     const results = await Shorts.analyze(source, configuration, {
       duration: options.duration, count: options.count, region: options.region, customStart: options.region === 'custom' ? options.customStart : null,
-      customEnd: options.region === 'custom' ? options.customEnd : null, excluding: usedRanges, videoType: options.videoType, language: options.language, cachedTranscript: saved,
+      customEnd: options.region === 'custom' ? options.customEnd : null, excluding: usedRanges, videoType: options.videoType, language: options.language, focus: options.focus, cachedTranscript: saved,
       signal: task.controller.signal,
       onTranscript: async (transcript) => {
         const isCurrent = () => state.task === task && !task.controller.signal.aborted && state.project === project;
@@ -1750,10 +1756,13 @@ async function runShorts(media, options, key, minutes, run = uuid()) {
     await refreshUsage();
   } catch (error) {
     if (task.controller.signal.aborted) return;
+    failed = failureReason(error);
     endTask(task);
     if (state.screen === 'games') leaveGames();
     reportGenerationError(error, () => retry(options.count));
   } finally {
+    // Started but no Shorts saved: say why, so the funnel shows failures apart from people who cancelled.
+    if (started && !made) track(failed ? 'analysis_failed' : 'analysis_cancelled', { length: lengthBucket(minutes), ...(failed ? { reason: failed } : {}) });
     // A run that was cancelled or failed before any Shorts were saved isn't a re-analysis: the server forgets it and refunds its
     // minutes, so the next try starts like the first. Older servers lack the function; that only keeps the old charge.
     if (!made) db()?.rpc('my_abandon_run', { p_video: key, p_run: run }).then(() => refreshUsage(), () => {});
@@ -1763,6 +1772,20 @@ async function runShorts(media, options, key, minutes, run = uuid()) {
 function localDay() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/** One of the reasons the analytics_events data check allows; mirrors reportGenerationError's cases. */
+function failureReason(error) {
+  const cause = error instanceof StageFailure ? error.underlying : error;
+  if (cause instanceof GeminiError) {
+    if (cause.failure === 'noStrongClips' || cause.failure === 'noDistinctClips') return 'no_clips';
+    if (cause.failure === 'musicVideo') return 'music';
+    if (cause.failure === 'signIn' || cause.status === 401 || cause.status === 403) return 'sign_in';
+    if (cause.failure === 'usageLimit') return 'limit';
+    if (cause.failure === 'request' && [429, 500, 502, 503, 504, 546].includes(cause.status)) return 'ai_busy';
+    return 'ai_error';
+  }
+  return error instanceof ShortMakerError ? 'video' : 'other';
 }
 
 function reportGenerationError(error, retry) {
@@ -2508,6 +2531,7 @@ document.addEventListener('click', async (event) => {
   const tier = (window.PRISM_TIERS ?? []).find((t) => t.id === button.dataset.plan);
   const pack = button.dataset.pack === 'live' ? window.PRISM_LIVE_PACK : window.PRISM_PACK;
   const what = tier ? `${tier.name} for ${tier.price} a month` : button.dataset.pack === 'live' ? `${pack.hours} extra Live hours for ${pack.price}, this month only` : `${pack.minutes} extra video minutes for ${pack.price}, this month only`;
+  if (tier) track('plan_selected');
   const same = tier && state.plan?.name === tier.name;
   if (same && !confirm(`Resubscribe to ${tier.name}? You pay ${tier.price} now and a new monthly period starts today, replacing the days left on your cancelled plan.`)) return;
   if (tier && !same && paidPlan() && !confirm(`Switch to ${tier.name}? You pay ${tier.price} now and a new monthly period starts today. Your current plan’s monthly charge stops.`)) return;
@@ -2528,6 +2552,7 @@ document.addEventListener('click', async (event) => {
       for (const item of [value].flat()) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value: String(item) }));
     }
     document.body.append(form);
+    track('checkout_opened');
     form.submit();
   } catch (error) {
     showError('Payment didn’t open', error.message);

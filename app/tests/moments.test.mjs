@@ -58,3 +58,41 @@ test('heard notes keep only valid answers and the known times', () => {
   assert.equal(S.heardIn(heard, { start: 310, end: 340 }), '300–330 s: no reaction, calm voice, felt 2/10');
   assert.equal(S.heardIn(heard, { start: 0, end: 100 }), '');
 });
+
+import { selectionGuidance, snapToQuiet } from '../engine/shortmaker.js';
+import { elements } from '../engine/captions.js';
+
+test('creator topics are optional, single-line and bounded alongside the type guidance', () => {
+  const base = selectionGuidance('podcast', '');
+  assert.equal(selectionGuidance('podcast', '  '), base);
+  const topic = selectionGuidance('podcast', ' first\n customer "wow" ' + 'x'.repeat(500));
+  assert.ok(topic.startsWith(base));
+  const parsed = JSON.parse(topic.split('TOPIC_JSON: ')[1]);
+  assert.ok(parsed.startsWith('first customer "wow"'));
+  assert.equal(parsed.length, 160);
+});
+
+test('skip repeated retakes and already published speech without dropping visual moments', () => {
+  const text = 'We spent three weeks on this idea before we finally found our very first paying customer.';
+  const cues = [text, text.toUpperCase(), 'We spent three weeks building something completely different for the same people and this is what happened next.']
+    .map((text, i) => ({ text, start: i * 30, duration: 15 }));
+  const clips = [30, 0, 60, 90].map(start => ({ start, end: start + 20 }));
+  assert.deepEqual(S.distinctStories(clips, cues).map(c => c.start), [30, 60, 90]);
+  assert.deepEqual(S.distinctStories(clips, cues, [clips[1]]).map(c => c.start), [60, 90]);
+});
+
+test('quiet snapping cannot drop a short opening or closing word', () => {
+  const levels = new Float32Array(400).fill(1);
+  levels.fill(0, 109, 130); levels.fill(0, 270, 291);
+  assert.deepEqual(snapToQuiet(levels, 0, 1, 2, { start: 0, end: 4 },
+    [{ start: 1.01, duration: .07 }, { start: 2.92, duration: .07 }]), { start: 1, duration: 2 });
+});
+
+test('highlights switch cleanly and disappear during extended silence', () => {
+  const layers = elements({ duration: 20, captionStyle: 'viral', captions: [
+    { text: 'Hello there', start: 1, duration: 1 }, { text: 'Welcome back', start: 15, duration: 1 },
+  ] });
+  assert.equal(layers.length, 4);
+  assert.ok(layers[1].start + layers[1].duration < 3);
+  assert.ok(layers.every((layer, i) => !i || layers[i-1].start + layers[i-1].duration <= layer.start + 1e-6));
+});
