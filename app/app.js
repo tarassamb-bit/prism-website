@@ -84,29 +84,12 @@ async function refreshUsage() {
 }
 
 function renderUsage() {
-  renderUpsell();
+  const upgrade = $('#upgrade-button');
+  if (upgrade) upgrade.hidden = !freePlan();
   const badge = $('#usage-badge');
   if (!badge) return;
   badge.textContent = state.usage ? `${Math.ceil(state.usage.used)} of ${Math.floor(state.usage.allowance)} min used` : '';
 }
-
-// Free accounts: an Upgrade button in the top bar and, on Home, the featured plan with a button straight to its checkout.
-function renderUpsell() {
-  const free = freePlan();
-  const top = $('#upgrade-button');
-  if (top) top.hidden = !free;
-  const slot = $('#upsell');
-  const tier = (window.PRISM_TIERS ?? []).find((t) => t.badge);
-  if (!slot) return;
-  slot.innerHTML = free && tier ? `<div class="upsell">
-      <span class="upsell-text"><span class="popular-tag">${esc(tier.badge)}</span>
-        <strong>You’re on Free: ${esc(window.PRISM_FREE?.features?.slice(0, 2).join(', ') ?? '')}.</strong>
-        <span class="muted small">${esc(tier.name)} gives you ${esc(tier.features.slice(0, 2).join(', ').replace(/^./, (c) => c.toLowerCase()))}, for ${esc(tier.price)} a month.</span></span>
-      <span class="upsell-actions"><a class="button primary" href="/pricing?plan=${encodeURIComponent(tier.id)}" data-plan="${esc(tier.id)}">Get ${esc(tier.name)}</a>
-        <button class="link small" data-action="settings-tab" data-tab="plan">All plans</button></span></div>` : '';
-}
-
-
 
 // MARK: Routes: every screen has its own address, so reload, Back and shared links all work
 
@@ -275,6 +258,7 @@ async function boot() {
 function setScreen(screen) {
   if (state.screen === 'live' && screen !== 'live') unmountLive();
   state.screen = screen;
+  $('.shell').dataset.view = screen;
   const title = screen === 'editor' ? (state.project?.title ?? 'Editor') : SCREEN_TITLES[screen];
   const heading = $('#screen-title');
   if (screen === 'editor') {
@@ -531,12 +515,11 @@ async function showHome(view = null) {
     const loose = live.filter((p) => !folders.some((f) => f.id === p.folderId));
     html = `<button class="start-card" data-action="create">
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
-        <span class="start-text"><strong>Start creating</strong><span>One in. Many out. Choose a video and Relio finds the moments worth sharing.</span></span>
+        <span class="start-text"><strong>Start creating</strong><span>Choose a video to turn its highlights into Shorts.</span></span>
         <span class="start-arrow" aria-hidden="true">→</span></button>
-      <div id="upsell"></div>
       <div class="row between"><h2>Projects</h2><button class="link new-folder" data-action="new-folder">${folderIcon}New folder</button></div>
       ${tiles ? `<div class="folders">${tiles}</div>` : ''}
-      ${grid(loose) || (live.length === 0 ? '<div class="empty"><strong>Your projects will appear here</strong><span class="muted">Create a Short to start your first project.</span></div>' : '')}`;
+      ${grid(loose) || (live.length === 0 ? '<div class="empty"><strong>No projects yet</strong><span class="muted">Drop a video here or choose Start creating.</span></div>' : '')}`;
   }
   // Day 5 on: a banner names the projects about to go, so nobody loses one without warning.
   const soon = all.filter((p) => daysLeft(p) <= 2).sort((a, b) => daysLeft(a) - daysLeft(b));
@@ -2121,8 +2104,7 @@ async function selectShort(id) {
   try {
     const source = await sourceFor(media);
     if (token !== state.previewToken) return;
-    setStage(`<div id="player-host"></div><p id="track-note" class="muted small"></p>${timelineHtml(segment)}`);
-    wireTimeline(segment);
+    setStage(`<div id="player-host"></div><p id="track-note" class="muted small"></p>`);
     renderInspector();
     // Plays straight from the source file. When this browser can't play it, fall back to a rendered preview.
     mountPlayer($('#player-host'), segment, source, () => renderedPreview(segment, source, token), { watermark: !paidPlan() });
@@ -2145,8 +2127,7 @@ async function renderedPreview(segment, source, token) {
   try {
     const url = await preview(source, segment);
     if (token !== state.previewToken) return;
-    setStage(`<video id="player" class="player" controls playsinline src="${url}"></video>${timelineHtml(segment)}`);
-    wireTimeline(segment);
+    setStage(`<video id="player" class="player" controls playsinline src="${url}"></video>`);
   } catch (error) {
     if (token === state.previewToken) setStage(`<p class="error">${esc(error.message || 'The preview could not be rendered.')}</p>`);
   }
@@ -2225,74 +2206,6 @@ function renderInspector() {
       </div>
     </div>`;
   stylePreview($('#inspector-style'), segment.captionStyle ?? 'classic');
-}
-
-const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
-
-/** Moves or resizes a Short in its source. Captions and words are relative to the Short's start, so they shift with it. */
-function applyTiming(s, start, duration) {
-  const media = state.project.media.find((m) => m.id === s.mediaId);
-  const total = state.sources.get(s.mediaId)?.duration ?? media.duration;
-  start = clamp(start, 0, Math.max(0, total - 0.5));
-  duration = clamp(duration, 0.5, total - start);
-  const shift = start - s.start;
-  const fit = (item) => {
-    const from = Math.max(0, item.start - shift), to = Math.min(duration, item.start - shift + item.duration);
-    return to > from ? { ...item, start: from, duration: to - from } : null;
-  };
-  s.captions = (s.captions ?? []).map(fit).filter(Boolean);
-  s.speechWords = (s.speechWords ?? []).map(fit).filter(Boolean);
-  s.start = start;
-  s.duration = duration;
-  s.cropKeyframes = null;
-}
-
-/** The Short's place in its source, with the other Shorts of the same video shown dimmed. */
-function timelineHtml(segment) {
-  const media = state.project.media.find((m) => m.id === segment.mediaId);
-  const total = state.sources.get(media.id)?.duration ?? media.duration;
-  const pct = (value) => `${(value / total * 100).toFixed(3)}%`;
-  const others = state.project.segments.filter((s) => s.mediaId === media.id && s.id !== segment.id)
-    .map((s) => `<div class="tl-other" style="left:${pct(s.start)};width:${pct(s.duration)}"></div>`).join('');
-  // The track always shows the whole video, with no zoom slider.
-  return `<div class="timeline" data-total="${total}">
-      <div class="tl-track" id="tl-track">${others}
-        <div class="tl-clip" id="tl-clip" style="left:${pct(segment.start)};width:${pct(segment.duration)}"><span class="tl-handle l" data-edge="l"></span><span class="tl-handle r" data-edge="r"></span></div>
-      </div>
-      <div class="row between muted small mono"><span>0:00</span><span id="tl-label">${clock(segment.start)}–${clock(segment.start + segment.duration)}</span><span>${clock(total)}</span></div>
-    </div>`;
-}
-
-function wireTimeline(segment) {
-  const track = $('#tl-track'), clip = $('#tl-clip');
-  if (!track || !clip) return;
-  const total = Number($('.timeline').dataset.total);
-  clip.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    clip.setPointerCapture(event.pointerId);
-    const mode = event.target.dataset.edge ?? 'move';
-    const x0 = event.clientX, start0 = segment.start, duration0 = segment.duration;
-    const perPixel = total / track.getBoundingClientRect().width;
-    let start = start0, duration = duration0;
-    const move = (e) => {
-      const delta = (e.clientX - x0) * perPixel;
-      if (mode === 'move') { start = clamp(start0 + delta, 0, total - duration0); duration = duration0; }
-      else if (mode === 'l') { start = clamp(start0 + delta, 0, start0 + duration0 - 0.5); duration = start0 + duration0 - start; }
-      else { start = start0; duration = clamp(duration0 + delta, 0.5, total - start0); }
-      clip.style.left = `${start / total * 100}%`;
-      clip.style.width = `${duration / total * 100}%`;
-      $('#tl-label').textContent = `${clock(start)}–${clock(start + duration)}`;
-    };
-    const finish = () => {
-      clip.removeEventListener('pointermove', move);
-      clip.removeEventListener('pointerup', finish);
-      clip.removeEventListener('pointercancel', finish);
-      if (Math.abs(start - start0) > 0.01 || Math.abs(duration - duration0) > 0.01) edit((s) => applyTiming(s, start, duration));
-    };
-    clip.addEventListener('pointermove', move);
-    clip.addEventListener('pointerup', finish);
-    clip.addEventListener('pointercancel', finish);
-  });
 }
 
 /** Applies an edit to the selected Short: keeps an undo copy, saves, and re-renders the preview when the picture changed. */
@@ -2651,11 +2564,6 @@ document.addEventListener('change', async (event) => {
   edit(async (s) => {
     if (field === 'captionText') {
       setCaptionText(s, Number(input.dataset.cueIndex), input.value);
-      return;
-    }
-    if (field === 'start' || field === 'duration') {
-      const value = Number(input.value);
-      if (Number.isFinite(value)) applyTiming(s, field === 'start' ? value : s.start, field === 'duration' ? value : s.duration);
       return;
     }
     if (field === 'splitScreen') s.splitScreen = input.checked;

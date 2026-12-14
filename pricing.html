@@ -23,6 +23,9 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" href="fonts/SpaceGrotesk-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="public-pages.css">
+  <script defer src="public-pages.js"></script>
+  <script src="/uk.js" defer></script>
   <script src="site.js" defer></script>
   <script src="/bug-report.js" defer></script>
   <script src="vendor/supabase-2.45.4.js" defer></script>
@@ -72,8 +75,9 @@
   <main id="main">
 
     <section class="page-hero container">
-      <h1>Start free. <span>Grow at your pace.</span></h1>
-      <p>Every plan includes video clipping and live highlights for Twitch and Kick. Upgrade for more recording time and watermark-free exports.</p>
+      <h1>Pick your <span>plan.</span></h1>
+      <p>Every plan includes uploaded videos and live streams. Compare monthly limits for each.</p>
+      <div class="plan-focus" role="group" aria-label="Compare monthly limits"><button type="button" aria-pressed="true">Video minutes</button><button type="button" aria-pressed="false">Live hours</button></div>
     </section>
     <section class="container pricing-content" aria-label="Monthly plans">
       <p id="pricing-status" role="status" aria-live="polite"></p>
@@ -88,7 +92,7 @@
       </div>
       <p class="plan-packs"><strong>Just need a top-up?</strong> Add 100 video minutes for €5 or 10 live hours for €3. Packs expire at the end of the calendar month. <a href="/login?next=%2Fapp%2Fsettings%2Fusage">View packs in Settings</a></p>
       <p class="muted small pricing-tax">Prices are per month and renew automatically until you cancel in Settings › Plan. You keep the plan until the month you paid for ends. Moving up to a bigger plan is paid in full and starts a new month. Taxes may apply and will be calculated at checkout. </p><p class="muted small pricing-tax">WayForPay accepts Visa, Mastercard, Apple Pay and Google Pay. Your card details go to WayForPay, never to Relio.</p><noscript><p>Tier 1 €9.00, Creator €25.00, Studio €99.00 per month. Taxes may apply and will be calculated at checkout.</p><p>Sign in to start free. Check Settings in the app for your AI usage allowance.</p></noscript></section>
-    <section class="faq-section section container"><div class="faq-intro"><p class="eyebrow">GOOD TO KNOW</p><h2>Good to<br><span class="muted-heading">know.</span></h2></div><div class="faq-list"><details><summary>How does the free plan work?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>The Free plan includes 20 video minutes each month and 720p exports with a watermark. Sign in to try it; Settings › Usage shows your remaining minutes.</p></details><details><summary>How are video minutes counted?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>The full length of a source video counts on its first analysis, even if you select a shorter range; on Free, a video counts at most 20 minutes, so you can try Relio on a long recording. Analyzing it again uses half its length, rounded up. Monthly usage resets on the first of the calendar month.</p></details><details><summary>Which platforms does Relio run on?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Relio runs in your web browser on a computer. Chrome, Edge or Safari work best.</p></details><details><summary>Which languages do captions support?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Relio transcribes speech and writes captions in the language spoken in your video. Automatic filler-word cleanup currently works for English only.</p></details></div></section>
+    <section class="faq-section section container"><div class="faq-intro"><p class="eyebrow">GOOD TO KNOW</p><h2>Billing questions</h2></div><div class="faq-list"><details><summary>How does the free plan work?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>The Free plan includes 20 video minutes each month and 720p exports with a watermark. Sign in to try it; Settings › Usage shows your remaining minutes.</p></details><details><summary>How are video minutes counted?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>The full length of a source video counts on its first analysis, even if you select a shorter range; on Free, a video counts at most 20 minutes, so you can try Relio on a long recording. Analyzing it again uses half its length, rounded up. Monthly usage resets on the first of the calendar month.</p></details><details><summary>Which platforms does Relio run on?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Relio runs in your web browser on a computer. Chrome, Edge or Safari work best.</p></details><details><summary>Which languages do captions support?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Relio transcribes speech and writes captions in the language spoken in your video. Automatic filler-word cleanup currently works for English only.</p></details></div></section>
   
   </main>
   <footer class="site-footer">

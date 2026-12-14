@@ -1,0 +1,166 @@
+/* Shared with the public pages through the bundled Montserrat face. */
+.shell, .dialog, .progress {
+  --heading: "Relio Captions", "Space Grotesk", sans-serif;
+  --ink: #0e0f14;
+  --wash: color-mix(in srgb, var(--sky) 11%, var(--surface1));
+}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme=light]) { --surface0:#0e0f14; --surface1:#191b22; --surface2:#262932; --border:#343740; }
+}
+:root[data-theme=dark] { --surface0:#0e0f14; --surface1:#191b22; --surface2:#262932; --border:#343740; }
+.shell { -webkit-font-smoothing:antialiased; }
+.shell :is(h1,h2,h3,.brand-name), .dialog h2, .progress h2 {
+  font-family:var(--heading); font-weight:800; letter-spacing:-.04em; line-height:1.2;
+}
+.shell :is(h1,h2,h3) { overflow-wrap:anywhere; }
+.shell .button, .dialog .button, .progress .button { border-radius:10px; font-weight:500; justify-content:center; }
+.shell .button:not(:disabled):hover { border-color:var(--accent); }
+.shell .button.primary:not(:disabled):hover { background:#71c2ff; border-color:var(--ink); }
+.shell .button.primary { border-color:var(--ink); color:var(--ink); }
+.shell .brand-row { text-decoration:none; color:var(--text); }
+.brand-name::after { content:"."; color:var(--sky); }
+.shell .side-button { color:var(--text2); }
+.shell .side-button.selected { background:var(--wash); color:var(--accent); }
+.shell .side-button:hover { background:var(--surface2); color:var(--text); }
+.shell .topbar h1 { font-size:clamp(18px,2vw,24px); }
+.shell .upgrade-pill { background:var(--wash); color:var(--accent); border-color:transparent; }
+.shell .theme-toggle button[aria-pressed=true] { color:var(--accent); background:var(--wash); }
+@media(min-width:1120px) {
+  .shell.collapsed:not([data-view=editor]) { grid-template-columns:212px minmax(0,1fr); }
+  .shell.collapsed:not([data-view=editor]) .sidebar { width:212px; padding:24px 16px; box-shadow:none; }
+  .shell.collapsed:not([data-view=editor]) .brand-row { flex-direction:row; padding:0 6px; gap:7px; }
+  .shell.collapsed:not([data-view=editor]) :is(.brand-name,.label) { display:inline; }
+  .shell.collapsed:not([data-view=editor]) .side-button { justify-content:flex-start; padding:13px 14px; }
+  .shell.collapsed:not([data-view=editor]) .side-nav { margin-top:28px; gap:5px; }
+  .shell:not([data-view=editor]) :is(.topbar,.app-main) { padding-inline:clamp(30px,4vw,70px); }
+  .shell:not([data-view=editor]) .topbar { padding-block:24px; }
+}
+.dashboard h2 { font-size:clamp(23px,2.1vw,30px); }
+.dashboard .empty { border:1.5px dashed var(--border); background:var(--surface1); border-radius:18px; padding:clamp(24px,4vw,55px) 18px; gap:8px; }
+.dashboard .empty strong { font:800 19px var(--heading); letter-spacing:-.035em; }
+.dashboard .new-folder { padding:8px 12px; background:var(--surface1); border:1px solid var(--border); border-radius:10px; font-weight:500; }
+.dashboard :is(.project-card,.folder-tile):hover { border-color:var(--sky); }
+.dashboard .project-card { padding:12px; border-radius:17px; }
+.shell .create { padding-top:clamp(12px,3vh,36px); }
+.shell .create .big, .shell .is-empty .live-hero { font-size:clamp(30px,3.55vw,50px); line-height:1.08; letter-spacing:-.05em; }
+.create .eyebrow { color:var(--accent); font:500 14px Sora,sans-serif; text-transform:none; letter-spacing:0; }
+.shell .create .drop-card { background:var(--wash); border:2px dashed color-mix(in srgb,var(--accent) 55%,transparent); border-radius:22px; padding:clamp(36px,7vh,84px) 16px; }
+.shell .create .drop-card:hover { border-color:var(--accent); }
+.shell .create .drop-icon { background:var(--sky); color:var(--ink); border-radius:16px; transform:rotate(-6deg); }
+.shell .create .button.primary, .live-form .button.primary { border:2px solid var(--ink); box-shadow:3px 3px var(--ink); min-height:44px; }
+.create .panel, .shell .choice, .shell .live-hours, .settings-content .card { border-radius:16px; }
+.shell .choice.on { background:var(--wash); border-color:var(--sky); }
+.create .create-dots .on { width:19px; border-radius:8px; }
+.shell .editor :is(.bin,.inspector), .shell .live-field { border-radius:16px; }
+.shell .editor .insp-section h3 { font-size:15px; }
+.shell .editor .short-card { border-radius:12px; }
+.shell .editor .title-input, .shell .title-input { font-family:var(--heading); letter-spacing:-.03em; }
+.shell .settings-content h2 { font-size:clamp(22px,2vw,28px); }
+.shell .settings-item[aria-current=page] { background:var(--wash); }
+@media(max-width:760px) {
+  .dashboard { gap:17px; }
+}
+
+/* Keep project tools compact around the video. */
+.shell[data-view=editor] .topbar { border-bottom:1px solid var(--border); background:var(--surface1); margin-bottom:14px; padding-block:10px; }
+.shell #export-button { padding:8px 22px; box-shadow:2px 3px var(--ink); }
+.shell .shorts-head { flex-wrap:wrap; gap:7px; margin-bottom:9px; }
+.shell .shorts-head h3 { font-size:19px; align-items:center; }
+.shell .shorts-head .count { color:var(--accent); background:var(--wash); border-radius:7px; padding:3px 7px; font:500 12px Sora,sans-serif; }
+.shell .create-more { padding:7px 9px; background:var(--wash); border-radius:9px; }
+.shell .short-card { background:var(--surface0); }
+.shell .short-card.on { background:var(--wash); }
+.shell .short-card:not(.on):hover { border-color:var(--border); }
+.shell .card-title { font-weight:500; line-height:1.45; }
+.shell .badge-score { background:#10141beb; color:#98d5ff; border-radius:7px; }
+.shell .player { box-shadow:0 6px 24px #0002; }
+.shell .transport .button { border-radius:9px; background:var(--sky); color:var(--ink); }
+.shell .editor :is(input[type=range],input[type=checkbox]) { accent-color:var(--text2); }
+.shell .insp :is(input:not([type=checkbox]),textarea,select) { background:var(--surface0); border-radius:9px; }
+.shell .insp-section h3 { display:flex; align-items:center; gap:8px; }
+.shell .insp-section h3::before { content:""; width:4px; height:15px; border-radius:3px; background:var(--sky); }
+.shell .dash-plan { background:var(--wash); color:var(--text); border:1px solid color-mix(in srgb,var(--sky) 35%,transparent); }
+.shell .dash-meter { background:var(--border); }
+.shell .dash-meter > div { background:var(--sky); }
+.shell .dash-link, .shell .dash-eyebrow { color:var(--accent); }
+.shell .dash-cta { background:var(--sky); color:var(--ink); border:2px solid var(--ink); box-shadow:2px 3px var(--ink); }
+.shell :is(.dash-big,.dash-stat-row b,.dash-title) { font-family:var(--heading); letter-spacing:-.04em; }
+.shell .dash-big small { font-family:Sora,sans-serif; font-size:15px; }
+.shell .dash-stat-row .row-icon { background:var(--wash); color:var(--accent); }
+.shell .settings-page .set-group:not(.danger-zone) { border-radius:17px; }
+.shell .live-field :is(input, select):focus-visible { outline:none; }
+@media(max-width:600px) {
+  .shell .set-row { flex-wrap:wrap; padding:14px; gap:10px; }
+  .shell .topbar-actions { gap:6px; }
+  .shell #export-button { padding-inline:12px; }
+  .shell .title-input { width:min(50vw,320px); }
+}
+
+.shell .topbar h1 { min-width:0; }
+@media(max-width:600px) {
+  .shell .topbar .upgrade-pill { padding:7px 9px; font-size:12px; }
+  .shell[data-view=editor] .topbar { flex-wrap:wrap; gap:8px; }
+  .shell[data-view=editor] .title-input { width:min(42vw,240px); }
+}
+
+/* Editor: three matching panels, the preview in the middle on a tinted card with its controls docked under it. */
+.shell .editor .stage { background:var(--wash); border:1px solid color-mix(in srgb,var(--sky) 30%,var(--border)); border-radius:18px; padding:clamp(14px,2vw,24px); gap:14px; align-content:center; }
+.shell .editor .bin, .shell .editor .inspector { border-radius:18px; }
+.shell .editor .player { border-radius:16px; box-shadow:0 14px 34px -14px #0007; }
+.shell .editor .live { gap:12px; }
+.shell .editor .transport { width:min(420px,100%); gap:12px; padding:6px 14px 6px 6px; background:var(--surface1); border:1px solid var(--border); border-radius:999px; }
+.shell .editor .transport .button { width:38px; height:38px; padding:0; border-radius:50%; border:2px solid var(--ink); }
+@media(min-width:901px) {
+  .shell .editor .panes { align-items:stretch; grid-template-columns:clamp(280px,26vw,380px) minmax(0,1fr) 320px; height:calc(100dvh - 108px); min-height:560px; }
+  .shell .editor :is(.bin,.inspector) { max-height:none; }
+}
+@media(max-width:900px) {
+  /* Phones: the preview first, then the Shorts and their settings. */
+  .shell .editor .stage { order:-1; min-height:0; }
+}
+.shell .editor .transport .time { font-family:Sora,sans-serif; font-variant-numeric:tabular-nums; }
+
+/* Inspector: white fields that look editable, grouped sections, actions pinned to the bottom. */
+.shell .editor .inspector { padding:18px; }
+.shell .editor .insp { display:flex; flex-direction:column; gap:16px; min-height:100%; }
+.shell .editor .insp label:not(.check) { display:grid; gap:6px; font-size:13px; font-weight:500; color:var(--text2); }
+.shell .editor .insp label.check { display:flex; align-items:center; gap:9px; font-size:14px; color:var(--text); cursor:pointer; }
+.shell .editor .insp label.check input { width:17px; height:17px; margin:0; }
+.shell .editor .insp :is(input:not([type=checkbox]),textarea,select) { background:var(--surface1); color:var(--text); border:1.5px solid var(--border); border-radius:10px; padding:9px 11px; font-size:14px; }
+.shell .editor .insp :is(input:not([type=checkbox]),textarea,select):hover { border-color:color-mix(in srgb,var(--sky) 55%,var(--border)); }
+.shell .editor .insp :is(input:not([type=checkbox]),textarea,select):focus { border-color:var(--text2); outline:none; }
+.shell .editor .insp > label:first-child input { font:700 16px var(--heading); letter-spacing:-.02em; }
+.shell .editor .insp-section { gap:14px; padding:16px; border:1px solid var(--border); border-radius:14px; background:var(--surface0); }
+.shell .editor details.insp-section > summary::after { content:""; width:8px; height:8px; border:solid var(--text2); border-width:0 2px 2px 0; transform:rotate(45deg); margin:-4px 4px 0 0; transition:transform .15s; }
+.shell .editor details.insp-section[open] > summary::after { transform:rotate(-135deg); margin-top:4px; }
+.shell .editor .style-preview.wide { height:64px; border-radius:12px; }
+.shell .editor .insp-section .link-button { padding:8px 12px; background:var(--wash); border-radius:9px; font-weight:500; font-size:13px; }
+.shell .editor .insp-section .link-button:hover { background:color-mix(in srgb,var(--sky) 22%,var(--surface1)); }
+.shell .editor .insp-actions { margin-top:auto; position:sticky; bottom:-18px; padding:14px 0 2px; background:linear-gradient(transparent,var(--surface1) 16px); gap:8px; }
+.shell .editor .insp-actions .button { min-height:44px; border:2px solid var(--ink); box-shadow:3px 3px var(--ink); font-weight:600; }
+.shell .editor .insp-actions .link-button.danger { font-size:13px; opacity:.8; }
+.shell .editor .insp-actions .link-button.danger:hover { opacity:1; text-decoration:underline; }
+.shell .editor details.insp-section:not([open]) { gap:0; padding-block:13px; }
+
+/* Bound the portrait preview by both available width and height. */
+.shell .editor .stage { min-width:0; container-type:inline-size; grid-template-columns:minmax(0,1fr); }
+.shell .editor #player-host { width:100%; min-width:0; }
+.shell .editor .live { grid-template-columns:minmax(0,1fr); }
+.shell .editor .player { width:min(100%, max(180px, calc(56.25dvh - 140.625px)), 506px); height:auto; min-height:0; aspect-ratio:9/16; object-fit:contain; }
+.shell .editor .transport input { min-width:0; }
+.shell .editor .transport .button { flex:none; }
+.shell .editor .transport .time { white-space:nowrap; }
+.shell .editor #track-note { margin:0; }
+.shell .editor #track-note:empty { display:none; }
+@container (max-width:290px) {
+  .shell .editor .transport { gap:6px; padding-right:8px; }
+  .shell .editor .transport .time { font-size:11px; }
+}
+/* On smaller laptops, keep the controls next to the preview and move
+   the clip library to its own row, without narrowing the video. */
+@media(min-width:901px) and (max-width:1099px) {
+  .shell .editor .panes { grid-template-columns:minmax(0,1fr) 320px; grid-template-rows:max(560px,calc(100dvh - 108px)) auto; height:auto; }
+  .shell .editor .bin { grid-column:1/-1; grid-row:2; }
+  .shell .editor .stage { grid-row:1; grid-column:1; }
+  .shell .editor .inspector { grid-row:1; grid-column:2; }
+}

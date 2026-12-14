@@ -70,10 +70,10 @@ Your footage. Your brief. Your call.
 See the workflow
 
 #### Review every Short
-Fine-tune clip timing and framing in a native desktop editor before exporting.
+Check framing and captions before exporting.
 
 #### Ask for an edit
-Use editor chat to request changes in plain language, from trimming to muting the audio.
+In the Mac app, use editor chat to request changes in plain language, such as muting the audio.
 
 #### Keep your originals
 Source files are copied, never modified. New batches append, and each batch can be undone.
@@ -117,7 +117,7 @@ AI finds standalone stories, then Relio cuts, reframes, and captions them for th
 Ready for the spotlight.1080 × 1920 · MP4
 
 #### Your taste. The final cut.
-Fine-tune the timing, framing, and captions. Export your favorites as vertical MP4s, ready to share.
+Fine-tune the framing and captions. Export your favorites as vertical MP4s, ready to share.
 
 ### Before your first Short
 You’ll need a video and an internet connection. On Mac, sign in to your Relio account; on Windows and Linux, supply your own Gemini API key. Your source files and rendered videos stay on your computer. Audio, transcripts and sampled frames are sent for AI processing. See how your data is used
@@ -206,7 +206,7 @@ The Free plan includes 20 video minutes per month. Paid plans start at €9 per 
 Your source files, projects, preview, and rendering stay on your computer. Audio chunks, transcripts, sampled frames, and editor chat messages are sent for AI processing. On Mac, they go through Relio’s server and OpenRouter to an AI model; on Windows and Linux, they go to Google Gemini. Relio needs an internet connection; it has no offline AI mode.
 
 **Can I change the Shorts Relio picks?**
-Yes. Review and adjust every Short before export. Change the timing, choose Fill, Fit, or Split framing, try seven caption styles, or ask the editor chat to help with edits.
+Yes. Review and adjust every Short before export. Choose Fill, Fit, or Split framing, edit the words, and try seven caption styles. The Mac app also offers editor chat.
 
 **Where can I post my exports?**
 Relio exports vertical MP4 files: 720p on Free, or up to 4K on paid plans when your browser and computer support it. Upload them yourself to your favorite platforms. Direct publishing isn’t built in.

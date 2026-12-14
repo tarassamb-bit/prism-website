@@ -100,6 +100,24 @@ const server = http.createServer(async (req, res) => {
     }
     res.setHeader('Content-Type', types[path.extname(full)] || 'application/octet-stream');
     res.setHeader('Cache-Control', 'no-store');
+    // Let browsers seek and loop local video using the same byte ranges as production.
+    if (/\.(mp4|webm)$/.test(full)) {
+      res.setHeader('Accept-Ranges', 'bytes');
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
+      if (range) {
+        const start = Number(range[1]);
+        const end = Math.min(Number(range[2] || data.length - 1), data.length - 1);
+        if (start > end) {
+          res.writeHead(416, { 'Content-Range': `bytes */${data.length}` });
+          return res.end();
+        }
+        res.writeHead(206, {
+          'Content-Range': `bytes ${start}-${end}/${data.length}`,
+          'Content-Length': end - start + 1,
+        });
+        return res.end(data.subarray(start, end + 1));
+      }
+    }
     res.end(data);
   });
 });

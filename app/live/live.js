@@ -90,7 +90,7 @@ export async function mountLiveHome(element, dbGetter, open) {
   element.innerHTML = `<section class="dashboard">
     <button class="start-card" data-live-open="">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 16.2a6 6 0 0 0 0-8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 19.1a10 10 0 0 0 0-14.2"/></svg>
-      <span class="start-text"><strong>Start a live recording</strong><span>Paste a Twitch or Kick channel. Relio records it and picks highlights for vertical Shorts.</span></span>
+      <span class="start-text"><strong>Start a live recording</strong><span>Paste a Twitch or Kick link to capture highlights.</span></span>
       <span class="start-arrow" aria-hidden="true">→</span></button>
     <div class="row between"><h2>Recordings</h2>${hours ? `<a class="muted small live-home-hours" href="/app/settings/plan">${hours.hours_used.toFixed(1)} of ${Math.round(hours.hours_allowed)} Live hours used this month</a>` : ''}</div>
     ${cards.length ? `<div class="grid">${cards.map(card).join('')}</div>`

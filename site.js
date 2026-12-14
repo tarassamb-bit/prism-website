@@ -35,12 +35,70 @@
     const session = JSON.parse(localStorage.getItem('sb-isdplhahgggundbohmlr-auth-token') || 'null');
     if (session?.user?.id) {
       document.querySelectorAll('.nav-signin').forEach((link) => { link.hidden = true; });
-      document.querySelectorAll('.nav-download, [data-cta]').forEach((link) => {
+      document.querySelectorAll('.nav-download, .footer-cta, [data-cta]').forEach((link) => {
         link.href = '/app/';
         link.firstChild.textContent = 'Open Relio ';
       });
     }
   } catch {}
+
+  // English or Ukrainian: a choice made in the footer is kept in localStorage; otherwise Ukraine's time zones or a
+  // Ukrainian browser pick Ukrainian. home.js and clip-demo.js read the result from <html lang>.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  let saved = null;
+  try { saved = localStorage.getItem('relio-lang'); } catch {}
+  const lang = saved === 'uk' || saved === 'en' ? saved
+    : /^Europe\/(Kyiv|Kiev|Uzhgorod|Zaporozhye|Simferopol)$/.test(zone) || /^uk\b/i.test(navigator.language) ? 'uk' : 'en';
+  document.documentElement.lang = lang;
+  const footer = document.querySelector('.footer-bottom');
+  if (footer) {
+    const box = document.createElement('div');
+    box.className = 'lang-switch';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', lang === 'uk' ? 'Мова' : 'Language');
+    for (const [code, name] of [['en', 'English'], ['uk', 'Українська']]) {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name, lang: code });
+      button.setAttribute('aria-pressed', String(code === lang));
+      button.addEventListener('click', () => {
+        try { localStorage.setItem('relio-lang', code); } catch {}
+        if (code !== lang) location.reload();
+      });
+      box.append(button);
+    }
+    footer.append(box);
+  }
+  const words = lang === 'uk' && window.RELIO_UK;
+  if (words) {
+    const ATTRIBUTES = ['placeholder', 'aria-label', 'alt', 'title'];
+    const swapText = (node) => {
+      const [, before, text, after] = node.textContent.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      const uk = words[text.replace(/\s+/g, ' ')];
+      if (uk) node.textContent = before + uk + after;
+    };
+    const swapAttributes = (el) => {
+      for (const name of ATTRIBUTES) {
+        const uk = el.hasAttribute(name) && words[el.getAttribute(name).replace(/\s+/g, ' ').trim()];
+        if (uk) el.setAttribute(name, uk);
+      }
+    };
+    const translate = (root) => {
+      if (root.nodeType === Node.TEXT_NODE) return swapText(root);
+      if (root.nodeType !== Node.ELEMENT_NODE || root.closest('script, style')) return;
+      swapAttributes(root);
+      for (const el of root.querySelectorAll('[placeholder], [aria-label], [alt], [title]')) swapAttributes(el);
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node; (node = walker.nextNode());) if (!node.parentElement.closest('script, style')) swapText(node);
+    };
+    translate(document.body);
+    // Scripts that write English later (pricing, menus, FAQ search) get the same swap. Translated text isn't a key, so this settles.
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'childList') record.addedNodes.forEach(translate);
+        else if (record.type === 'characterData') swapText(record.target);
+        else swapAttributes(record.target);
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
+  }
 
   const menu = document.querySelector('.menu-toggle');
   const nav = document.getElementById('main-nav');
@@ -110,30 +168,21 @@
   const features = {
     moments: {
       kicker: 'THE STORY COMES FIRST',
-      title: ['More than a clip.', 'A complete thought.'],
-      description: 'Relio looks for a hook, context, and a payoff, and tries to keep cuts on whole sentences. Review and refine each suggestion.',
-      points: ['Moments from across your selected range', 'Review and refine every suggested Short'],
-      image: 'assets/create.webp?v=2', width: 1200, height: 750,
-      alt: "Relio's create screen with controls for number of Shorts, clip length, source range, and caption style.",
-      caption: 'Your footage. Your brief. Your call.'
+      title: ['Find the', 'good parts.'],
+      description: 'Choose a stretch of footage. Relio suggests clips with a clear start and ending, keeping sentences together where possible.',
+      points: ['Moments from across your selected range', 'Review and refine every suggested Short']
     },
     framing: {
       kicker: 'A NEW PERSPECTIVE',
-      title: ['The right frame.', 'For every story.'],
+      title: ['Keep the action', 'in frame.'],
       description: 'Give a widescreen story a vertical point of view. Follow the subject with Fill, keep the full picture with Fit, or stack two views with Split.',
-      points: ['AI subject framing with a smoothed camera path', 'Fine-tune the crop yourself in the editor'],
-      image: 'assets/layouts.webp', width: 1600, height: 999,
-      alt: 'Relio layout examples showing Fill with a tracked crop, Fit with a blurred background, and Split with two stacked speakers.',
-      caption: 'Fill. Fit. Split. Find your angle.'
+      points: ['AI subject framing with a smoothed camera path', 'Fine-tune the crop yourself in the editor']
     },
     captions: {
       kicker: 'GIVE YOUR WORDS SOME PRESENCE',
-      title: ['Sound off.', 'Story still on.'],
+      title: ['Style your', 'captions.'],
       description: 'Make your words part of the picture. Choose from seven caption styles, then adjust the size and position to match your voice.',
-      points: ['Word highlighting when verified timing is available', 'Caption styles you can change before export'],
-      image: 'assets/captions.webp', width: 1600, height: 846,
-      alt: 'Seven Relio caption styles including Simple, Viral highlight, Highlight box, Bold caps, Minimal, One word, and Podcast treatments.',
-      caption: 'Different styles. Still your voice.'
+      points: ['Word highlighting when verified timing is available', 'Caption styles you can change before export']
     }
   };
   const tabs = Array.from(document.querySelectorAll('[data-feature]'));
@@ -153,12 +202,9 @@
     points.querySelectorAll('li').forEach((item, index) => {
       item.lastChild.textContent = ' ' + feature.points[index];
     });
-    const image = document.getElementById('feature-image');
-    image.alt = feature.alt;
-    image.width = feature.width;
-    image.height = feature.height;
-    image.src = feature.image;
-    document.getElementById('feature-caption').textContent = feature.caption;
+    for (const example of document.querySelectorAll('[data-example]')) {
+      example.hidden = example.dataset.example !== tab.dataset.feature;
+    }
   }
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => selectFeature(tab));

@@ -47,7 +47,9 @@ export class StageFailure extends Error {
 export class ShortMakerError extends Error {
   constructor(failure, detail = null) {
     super({
-      noVideo: 'No playable video track was found.',
+      noVideo: 'No playable video track was found. Check that the file contains video and plays on your device.',
+      unreadableFile: 'Relio couldn’t read this file. Save a copy on your device and choose it again.',
+      unsupportedVideo: `This browser can’t decode ${detail || 'this video format'}. Open Relio in a current version of Chrome, Edge or Safari, or convert the video to ${detail === 'H.264' ? 'WebM (VP9)' : 'MP4 (H.264)'} before importing it.`,
       cannotExport: 'The video encoder could not complete the render.' + (detail ? ' ' + detail : ''),
       invalidRange: 'The edit contains an invalid time range. Choose a range within the source video.',
     }[failure]);

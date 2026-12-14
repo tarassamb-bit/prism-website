@@ -27,6 +27,15 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; }
+/* Keep keyboard focus distinct from brand and action colors. */
+:root { -webkit-tap-highlight-color: transparent; accent-color: var(--text2); }
+::selection { color: #fff; background: #505050; }
+:focus-visible { outline: 2px solid var(--text2); outline-offset: 3px; }
+:is(input:not([type=checkbox],[type=radio],[type=range],[type=file]), textarea, select):focus {
+  border-color: var(--text2);
+  outline: none;
+}
+
 [hidden] { display: none !important; }
 body { margin: 0; overflow: hidden; background: var(--surface0); color: var(--text); font: 400 14px/1.5 Sora, system-ui, sans-serif; min-height: 100vh; }
 h1, h2, h3 { font-family: var(--display); font-weight: 500; letter-spacing: -.02em; margin: 0; }
@@ -77,13 +86,6 @@ details.insp-section:not([open]) { gap: 0; }
 .panes { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .bin, .inspector { background: var(--surface1); border: 1px solid var(--border); border-radius: 14px; padding: 14px; max-height: calc(100vh - 150px); overflow: auto; }
 .stage { display: grid; justify-items: center; gap: 10px; min-height: 60vh; align-content: start; }
-.timeline { width: min(560px, 100%); display: grid; gap: 4px; margin-top: 6px; }
-.timeline > p { margin: 2px 0; }
-.tl-track { position: relative; height: 30px; min-width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; touch-action: none; }
-.tl-other { position: absolute; top: 4px; bottom: 4px; background: var(--border); border-radius: 4px; }
-.tl-clip { position: absolute; top: 0; bottom: 0; min-width: 12px; background: color-mix(in srgb, var(--sky) 45%, transparent); border: 1px solid var(--sky); border-radius: 6px; cursor: grab; }
-.tl-handle { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; background: var(--sky); }
-.tl-handle.l { left: -1px; border-radius: 6px 0 0 6px; } .tl-handle.r { right: -1px; border-radius: 0 6px 6px 0; }
 .mono { font-family: var(--mono); }
 .live { display: grid; gap: 8px; justify-items: center; width: 100%; }
 .transport { display: flex; align-items: center; gap: 10px; width: min(360px, 100%); }
@@ -142,10 +144,10 @@ details.insp-section:not([open]) { gap: 0; }
 .app-main { padding: 0 24px 24px; overflow: auto; }
 /* Home */
 .dashboard { display: grid; gap: 22px; align-content: start; }
-.start-card { display: flex; align-items: center; gap: 20px; width: 100%; min-height: 104px; padding: 0 24px; border: 0; border-radius: 14px; background: var(--sky); color: #0e0f14; text-align: left; cursor: pointer; }
-.start-text { display: grid; gap: 4px; flex: 1; }
-.start-text strong { font-family: var(--display); font-size: 22px; font-weight: 500; }
-.start-text span { font-size: 13px; font-weight: 500; opacity: .82; }
+.start-card { display: flex; align-items: center; gap: 20px; width: 100%; min-height: 104px; padding: 20px 24px; border: 0; border-radius: 14px; background: var(--sky); color: #0e0f14; text-align: left; cursor: pointer; }
+.start-text { display: grid; gap: 7px; flex: 1; min-width: 0; text-wrap: pretty; }
+.start-text strong { font: 800 clamp(20px, 2vw, 24px)/1.2 var(--heading); letter-spacing: -.025em; }
+.start-text span { font-size: 16px; line-height: 1.5; font-weight: 400; }
 .start-arrow { font-size: 20px; }
 .dashboard h2 { font-size: 22px; }
 .dashboard .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
@@ -179,7 +181,7 @@ details.insp-section:not([open]) { gap: 0; }
 .drop-card { display: grid; gap: 6px; justify-items: center; padding: 48px 20px; border: 2px dashed var(--border); border-radius: 16px; cursor: pointer; background: var(--surface1); }
 .drop-card:hover { border-color: var(--sky); } .drop-card.busy { opacity: .7; cursor: default; }
 .file-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-.drop-card:focus-within { outline: 2px solid var(--sky); outline-offset: 3px; }
+.drop-card:focus-within { outline: 2px solid var(--text2); outline-offset: 3px; }
 /* Settings */
 @media (max-width: 800px) {
   /* Phones: up and down only; a too-wide element must never let the whole page slide sideways. */
@@ -335,7 +337,8 @@ details.insp-section:not([open]) { gap: 0; }
 }
 @media (max-width: 560px) {
   .dashboard .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .start-card { padding: 16px; gap: 14px; min-height: 0; }
+  .start-card { padding: 18px 16px; gap: 12px; min-height: 0; }
+  .start-text span { font-size: 15px; }
   .folder-tile { min-width: 0; flex: 1 1 100%; }
   .project-card { padding: 8px; }
 }
@@ -379,8 +382,8 @@ details.insp-section:not([open]) { gap: 0; }
 .replay-banner { position: fixed; z-index: 1000; left: 16px; right: 16px; bottom: 16px; max-width: 560px; margin-inline: auto; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface1); color: var(--text); box-shadow: 0 8px 30px rgb(0 0 0 / .3); }
 .replay-banner p { flex: 1 1 260px; margin: 0; font-size: 13px; line-height: 1.5; }
 .replay-banner a { color: var(--accent); }
-/* A new person's first steps: only the tour on Home, no plan offer or recording question until it ends. */
-[data-touring] .replay-banner, [data-touring] #upsell { display: none; }
+/* Defer the recording question until the Home tour ends. */
+[data-touring] .replay-banner { display: none; }
 .replay-banner div { display: flex; gap: 8px; }
 .replay-banner button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font: inherit; cursor: pointer; }
 .replay-banner [data-replay="yes"] { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -405,7 +408,7 @@ details.insp-section:not([open]) { gap: 0; }
 .games-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .game-card { position: relative; display: grid; justify-items: center; gap: 8px; padding: 36px 12px; border: 1px solid var(--border); border-radius: 16px;
   background: var(--surface1); color: var(--text); text-align: center; font-size: 15px; }
-.game-card:hover, .game-card:focus-visible { border-color: var(--sky); outline: 0; }
+.game-card:hover, .game-card:focus-visible { border-color: var(--text2); outline: 0; }
 .game-card svg { width: 44px; height: 44px; fill: none; stroke: var(--sky); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .game-last { position: absolute; top: -9px; padding: 1px 8px; border-radius: 999px; background: var(--sky); color: #10121a; font-size: 11px; }
 .games-surprise { display: block; margin: 18px auto 0; }
@@ -413,7 +416,7 @@ details.insp-section:not([open]) { gap: 0; }
 .game-canvas { width: 100%; max-width: min(480px, calc((100vh - 260px) * 3 / 4)); height: auto; aspect-ratio: 3 / 4; background: var(--surface1);
   border: 1px solid var(--border); border-radius: 16px; touch-action: none; }
 .draw-canvas { aspect-ratio: 1; max-width: min(480px, calc(100vh - 300px)); cursor: crosshair; }
-.game-canvas:focus-visible { outline: 2px solid var(--sky); }
+.game-canvas:focus-visible { outline: 2px solid var(--text2); }
 .draw-title { font-size: 15px; text-align: center; margin: 0; }
 .draw-actions { gap: 8px; justify-content: center; }
 .reaction-box { width: 100%; max-width: 560px; aspect-ratio: 4 / 3; border: 0; border-radius: 16px; background: var(--surface2); color: var(--text);
@@ -483,10 +486,10 @@ details.insp-section:not([open]) { gap: 0; }
 .is-empty .live-lede { display: block; margin: 0 0 8px; color: var(--text2); font-size: 16px; line-height: 1.5; max-width: 56ch; }
 .live-form { display: flex; gap: 8px; }
 .live-field { flex: 1; display: flex; align-items: center; min-width: 0; background: var(--surface1); border: 1px solid var(--border); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
-.live-field:focus-within { border-color: var(--sky); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sky) 22%, transparent); }
+.live-field:focus-within { border-color: var(--text2); }
 .live-prefix { width: auto; align-self: stretch; padding: 0 10px; margin-right: 10px; border: 0; background: var(--surface2); color: var(--text2); font-family: var(--mono); font-size: 14px; cursor: pointer; white-space: pre; border-radius: 12px 0 0 12px; }
 .live-prefix:hover { color: var(--text); }
-.live-prefix:focus-visible { outline: 2px solid var(--sky); outline-offset: -2px; }
+.live-prefix:focus-visible { color: var(--surface1); background: var(--text2); }
 .live-site { margin-left: 6px; padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 600; background: #53fc18; color: #0b0f0a; }
 .live-field input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 12px 14px 12px 2px; font-family: var(--mono); font-size: 14px; color: var(--text); outline: none; box-shadow: none; }
 .live-hours { display: grid; gap: 8px; padding: 16px 18px; border-radius: 16px; background: var(--surface1); border: 1px solid var(--border); }
@@ -743,10 +746,6 @@ details.insp-section:not([open]) { gap: 0; }
 .plan-offer .button { justify-content: center; width: 100%; }
 .plan-offers-note { margin: -4px 0 0 6px; }
 
-/* Free accounts: the upgrade offer on Home and the Upgrade button in the top bar */
-.upsell { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border: 1px solid var(--sky); border-radius: 16px;
-  background: color-mix(in srgb, var(--sky) 10%, var(--surface1)); }
-.upsell-text { display: grid; gap: 4px; justify-items: start; flex: 1; min-width: 220px; }
-.upsell-actions { display: flex; align-items: center; gap: 14px; }
+/* Free accounts can upgrade from the top bar. */
 .upgrade-pill { border-color: var(--sky); color: var(--text); font-weight: 500; }
 .upgrade-pill::before { content: "★"; color: var(--sky); }

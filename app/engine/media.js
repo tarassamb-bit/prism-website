@@ -21,7 +21,11 @@ export async function openSource(file) {
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
   try {
     const video = await input.getPrimaryVideoTrack();
-    if (!video || !(await video.canDecode())) throw new ShortMakerError('noVideo');
+    if (!video) throw new ShortMakerError('noVideo');
+    if (!(await video.canDecode())) {
+      const formats = { avc: 'H.264', hevc: 'HEVC', vp9: 'VP9', vp8: 'VP8', av1: 'AV1' };
+      throw new ShortMakerError('unsupportedVideo', formats[video.codec]);
+    }
     const audio = await input.getPrimaryAudioTrack();
     const hasAudio = Boolean(audio && (await audio.canDecode()));
     const duration = await input.computeDuration();
@@ -30,6 +34,7 @@ export async function openSource(file) {
   } catch (error) {
     input.dispose();
     if (error instanceof ShortMakerError) throw error;
+    if (error?.name === 'NotReadableError') throw new ShortMakerError('unreadableFile');
     throw new ShortMakerError('noVideo');
   }
 }
