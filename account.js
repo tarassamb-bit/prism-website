@@ -92,7 +92,7 @@
       const row = document.createElement('tr');
       const date = new Date(entry.created_at);
       const values = [
-        date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }),
+        date.toLocaleDateString(document.documentElement.lang === 'uk' ? 'uk' : undefined, { year: 'numeric', month: 'short', day: 'numeric' }),
         numberFormat.format(entry.short_count),
         formatDuration(entry.seconds),
         qualityLabels[entry.quality] || entry.quality,

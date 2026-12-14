@@ -111,7 +111,7 @@ export function start(root, { onEnd }) {
     ctx.fillText(String(tower.length - 1), W / 2, 58);
     if (over) {
       ctx.font = '600 15px Sora, system-ui, sans-serif';
-      ctx.fillText('Missed! Tap to play again', W / 2, 86);
+      ctx.fillText(globalThis.relioI18n?.t('Missed! Tap to play again') ?? 'Missed! Tap to play again', W / 2, 86);
     }
     frame = requestAnimationFrame(draw);
   }

@@ -42,64 +42,6 @@
     }
   } catch {}
 
-  // English or Ukrainian: a choice made in the footer is kept in localStorage; otherwise Ukraine's time zones or a
-  // Ukrainian browser pick Ukrainian. home.js and clip-demo.js read the result from <html lang>.
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  let saved = null;
-  try { saved = localStorage.getItem('relio-lang'); } catch {}
-  const lang = saved === 'uk' || saved === 'en' ? saved
-    : /^Europe\/(Kyiv|Kiev|Uzhgorod|Zaporozhye|Simferopol)$/.test(zone) || /^uk\b/i.test(navigator.language) ? 'uk' : 'en';
-  document.documentElement.lang = lang;
-  const footer = document.querySelector('.footer-bottom');
-  if (footer) {
-    const box = document.createElement('div');
-    box.className = 'lang-switch';
-    box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', lang === 'uk' ? 'Мова' : 'Language');
-    for (const [code, name] of [['en', 'English'], ['uk', 'Українська']]) {
-      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name, lang: code });
-      button.setAttribute('aria-pressed', String(code === lang));
-      button.addEventListener('click', () => {
-        try { localStorage.setItem('relio-lang', code); } catch {}
-        if (code !== lang) location.reload();
-      });
-      box.append(button);
-    }
-    footer.append(box);
-  }
-  const words = lang === 'uk' && window.RELIO_UK;
-  if (words) {
-    const ATTRIBUTES = ['placeholder', 'aria-label', 'alt', 'title'];
-    const swapText = (node) => {
-      const [, before, text, after] = node.textContent.match(/^(\s*)([\s\S]*?)(\s*)$/);
-      const uk = words[text.replace(/\s+/g, ' ')];
-      if (uk) node.textContent = before + uk + after;
-    };
-    const swapAttributes = (el) => {
-      for (const name of ATTRIBUTES) {
-        const uk = el.hasAttribute(name) && words[el.getAttribute(name).replace(/\s+/g, ' ').trim()];
-        if (uk) el.setAttribute(name, uk);
-      }
-    };
-    const translate = (root) => {
-      if (root.nodeType === Node.TEXT_NODE) return swapText(root);
-      if (root.nodeType !== Node.ELEMENT_NODE || root.closest('script, style')) return;
-      swapAttributes(root);
-      for (const el of root.querySelectorAll('[placeholder], [aria-label], [alt], [title]')) swapAttributes(el);
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node; (node = walker.nextNode());) if (!node.parentElement.closest('script, style')) swapText(node);
-    };
-    translate(document.body);
-    // Scripts that write English later (pricing, menus, FAQ search) get the same swap. Translated text isn't a key, so this settles.
-    new MutationObserver((records) => {
-      for (const record of records) {
-        if (record.type === 'childList') record.addedNodes.forEach(translate);
-        else if (record.type === 'characterData') swapText(record.target);
-        else swapAttributes(record.target);
-      }
-    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
-  }
-
   const menu = document.querySelector('.menu-toggle');
   const nav = document.getElementById('main-nav');
   const mobileNavigation = window.matchMedia('(max-width: 900px)');

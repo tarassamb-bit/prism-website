@@ -717,3 +717,5 @@ body:not(.page-index) .page-next { background:color-mix(in srgb,var(--sky) 11%,v
 @media (min-width:581px) {
   #tiers .platform-top + p:not(.price) { min-height:3.5em; }
 }
+/* Legal pages carry both languages; <html lang> from i18n.js shows one. */
+html[lang=uk] [data-lang=en], html:not([lang=uk]) [data-lang=uk] { display: none !important; }

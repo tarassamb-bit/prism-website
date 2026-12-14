@@ -749,3 +749,7 @@ details.insp-section:not([open]) { gap: 0; }
 /* Free accounts can upgrade from the top bar. */
 .upgrade-pill { border-color: var(--sky); color: var(--text); font-weight: 500; }
 .upgrade-pill::before { content: "★"; color: var(--sky); }
+.lang-switch { align-self: flex-start; display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; font: 500 12px/1 Sora, sans-serif; }
+.lang-switch button { font: inherit; padding: 6px 12px; border: 0; border-radius: 999px; background: none; color: var(--text2); cursor: pointer; }
+.lang-switch button:hover { color: var(--text); }
+.lang-switch [aria-pressed=true] { background: var(--text); color: var(--surface1); }

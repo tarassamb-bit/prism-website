@@ -85,7 +85,7 @@ export function mountGames(host, { db, signedIn, onView, onHide }) {
     if (current !== game || !list.isConnected) return;
     if (error) { list.innerHTML = '<li class="muted small">The leaderboard isn’t available right now.</li>'; return; }
     list.innerHTML = data?.length
-      ? data.map((row) => `<li><span>${esc(row.username)}</span><span>${row.score}${game.unit}</span></li>`).join('')
+      ? data.map((row) => `<li><span translate="no">${esc(row.username)}</span><span>${row.score}${game.unit}</span></li>`).join('')
       : '<li class="muted small">No scores this week yet. Be the first!</li>';
   }
 

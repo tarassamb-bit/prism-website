@@ -14,6 +14,8 @@ import { addSample, estimateLeft } from './eta.js';
 import { configureSync, requestSync, syncStatus, onSyncStatus } from './sync.js';
 import { uploadVideo, downloadVideo, removeVideos, removeAllVideos, cloudUsage, CloudVideoError } from './cloudvideo.js';
 import { mountLive, mountLiveHome, unmountLive } from './live/live.js';
+// Dates in the page's language for Ukrainian; English keeps the browser's own format.
+const LOCALE = globalThis.document?.documentElement.lang === 'uk' ? 'uk' : undefined;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -325,7 +327,8 @@ function renderGate(message = '') {
 
 const dateText = (iso) => {
   const d = new Date(iso);
-  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} at ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  const uk = document.documentElement.lang === 'uk';
+  return `${d.toLocaleDateString(uk ? 'uk' : 'en-GB', { day: 'numeric', month: 'short' })} ${uk ? 'о' : 'at'} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const folderIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
@@ -505,12 +508,12 @@ async function showHome(view = null) {
   let html;
   if (folder) {
     const list = inFolder(folder.id);
-    html = `${back}<div class="row between"><h2>${esc(folder.name)}</h2>
+    html = `${back}<div class="row between"><h2 translate="no">${esc(folder.name)}</h2>
         <button class="card-menu shown" data-action="folder-menu" data-id="${esc(folder.id)}" aria-label="Folder options" aria-haspopup="menu">⋯</button></div>
       ${grid(list) || `<div class="empty"><strong>This folder is empty</strong><span class="muted">Go back to Projects and drag a project onto this folder, or open a project’s ⋯ menu › Move to folder.</span></div>`}`;
   } else {
     const tiles = folders.map((f) => `<div class="folder-tile" data-folder="${esc(f.id)}">
-        <button class="open" data-action="open-folder" data-id="${esc(f.id)}">${folderIcon}<span><strong>${esc(f.name)}</strong><span class="muted small">${plural(inFolder(f.id).length, 'project')}</span></span></button>
+        <button class="open" data-action="open-folder" data-id="${esc(f.id)}">${folderIcon}<span><strong translate="no">${esc(f.name)}</strong><span class="muted small">${plural(inFolder(f.id).length, 'project')}</span></span></button>
         <button class="card-menu" data-action="folder-menu" data-id="${esc(f.id)}" aria-label="Options for ${esc(f.name)}" aria-haspopup="menu">⋯</button></div>`).join('');
     const loose = live.filter((p) => !folders.some((f) => f.id === p.folderId));
     html = `<button class="start-card" data-action="create">
@@ -698,8 +701,8 @@ function newFolder(then = null) {
 }
 
 function moveDialog(project) {
-  const rows = state.folders.map((f) => `<button class="choice-row ${f.id === project.folderId ? 'on' : ''}" data-move="${esc(f.id)}">${folderIcon}<span>${esc(f.name)}</span>${f.id === project.folderId ? '<span class="muted small">current</span>' : ''}</button>`).join('');
-  openDialog(`<div class="stack"><h2>Move to folder</h2><p class="muted small">${esc(project.title)}</p>
+  const rows = state.folders.map((f) => `<button class="choice-row ${f.id === project.folderId ? 'on' : ''}" data-move="${esc(f.id)}">${folderIcon}<span translate="no">${esc(f.name)}</span>${f.id === project.folderId ? '<span class="muted small">current</span>' : ''}</button>`).join('');
+  openDialog(`<div class="stack"><h2>Move to folder</h2><p class="muted small" translate="no">${esc(project.title)}</p>
     <div class="stack">${rows || '<p class="muted small">No folders yet.</p>'}</div>
     <button class="button ghost" data-move="new">New folder…</button>
     <div class="row end"><button class="button ghost" data-action="close">Cancel</button></div></div>`);
@@ -733,7 +736,7 @@ function statsDialog(project) {
     ['Created', dateText(project.created)],
     ['Size on disk', bytes(total(project.media, 'size'))],
   ];
-  openDialog(`<div class="stack"><h2>${esc(project.title)}</h2><dl class="stats">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+  openDialog(`<div class="stack"><h2 translate="no">${esc(project.title)}</h2><dl class="stats">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     <div class="row end"><button class="button primary" data-action="close">OK</button></div></div>`);
 }
 
@@ -1023,7 +1026,7 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
       </form>`;
   } else if (tab === 'plan') {
     const plan = state.plan, paid = plan && plan.tier !== 'free', live = state.live;
-    const when = (d) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    const when = (d) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
     const renew = plan?.sub?.scheduled_change?.action === 'cancel' ? `Ends on ${when(plan.sub.scheduled_change.effective_at)}`
       : plan?.sub?.status === 'past_due' ? 'The last payment failed: check your card, or the plan ends in a few days'
       : plan?.sub?.next_billed_at ? `Renews on ${when(plan.sub.next_billed_at)}${planPrice(plan) ? ` · ${planPrice(plan)} a month` : ''}` : paid ? '' : 'No payment needed';
@@ -1122,12 +1125,15 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
         <div class="set-row"><span><strong>Delete account</strong><span id="delete-account-note" class="muted small" role="alert">Removes your projects, Shorts, stats and cloud videos for good. We email you a code first.</span></span>
           <button class="button ghost danger" data-action="delete-account">Delete account</button></div>
       </div>`;
+    body += `<h3 class="group-label">Language</h3>
+      <div class="set-group"><div class="set-row"><span><strong>Language</strong><span class="muted small">Relio remembers your choice on this device.</span></span><span data-lang-slot></span></div></div>`;
   }
   // One page: the dashboard is Settings itself; usage, plans and export history open from its cards, with a way back.
   // Sub-pages show where they are in the title bar: Settings › Plan, with Settings leading back.
   if (tab !== 'account') $('#screen-title').innerHTML = `<button class="crumb" data-action="settings-tab" data-tab="account">Settings</button><span class="crumb-sep" aria-hidden="true">›</span>${title}`;
   $('#app').innerHTML = `<section class="settings-layout settings-page">
     <div class="settings-content">${body}</div></section>`;
+  if (window.relioI18n) $('#app [data-lang-slot]')?.append(window.relioI18n.switcher());
   $('#promo-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const code = new FormData(event.currentTarget).get('code').trim();
@@ -1170,7 +1176,7 @@ async function fillPurchases() {
   if (!Array.isArray(purchases)) { host.innerHTML = '<p class="muted small">Couldn’t load your purchases. Open this page again to retry.</p>'; return; }
   if (!purchases.length) { host.innerHTML = '<p class="muted small">No purchases yet. Monthly renewals appear on the receipts WayForPay emails you.</p>'; return; }
   host.innerHTML = `<div class="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">What</th><th scope="col">Amount</th></tr></thead><tbody>${purchases.map((p) =>
-    `<tr><td>${esc(new Date(p.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td>${esc(p.what)}</td><td>€${esc(Number(p.amount).toFixed(2))}</td></tr>`).join('')}</tbody></table></div>
+    `<tr><td>${esc(new Date(p.at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td>${esc(p.what)}</td><td>€${esc(Number(p.amount).toFixed(2))}</td></tr>`).join('')}</tbody></table></div>
     <p class="muted small">Monthly renewals are charged automatically; WayForPay emails a receipt for each one.</p>`;
 }
 
@@ -1225,7 +1231,7 @@ async function fillAccountData(tab) {
     const rows = $('#export-rows');
     if (rows) {
       const quality = { uhd: '4K', full: 'Full', compact: 'Compact', small: 'Small' };
-      rows.innerHTML = totals.latest.map((row) => `<tr><td title="${esc(new Date(row.created_at).toLocaleString())}">${esc(new Date(row.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }))}</td>
+      rows.innerHTML = totals.latest.map((row) => `<tr><td title="${esc(new Date(row.created_at).toLocaleString())}">${esc(new Date(row.created_at).toLocaleDateString(LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }))}</td>
         <td class="num">${count.format(row.short_count)}</td><td class="num">${lengthText(row.seconds)}</td><td>${esc(quality[row.quality] ?? row.quality)}</td></tr>`).join('');
     }
   } catch (error) {
@@ -1297,7 +1303,7 @@ async function attachVideo(project, media, shortPart, note = '') {
   await showHome(state.homeView);
   const minutes = Math.round(media.duration / 6) / 10;
   openDialog(`<div class="stack"><h2>Add the video to this device</h2>
-    <p>“${esc(project.title)}” was made on another device, and its video isn’t here yet. Choose <strong>${esc(media.name)}</strong> (${minutes} min) again to open it. The video stays on this device only.</p>
+    <p>“${esc(project.title)}” was made on another device, and its video isn’t here yet. Choose <strong translate="no">${esc(media.name)}</strong> (${minutes} min) again to open it. The video stays on this device only.</p>
     <label class="button primary attach">Choose the video<input id="attach" type="file" accept="video/*" hidden></label>
     <p id="attach-status" class="muted small" role="status">${esc(note)}</p>
     <div class="row end"><button class="button ghost" data-action="close">Cancel</button></div></div>`);
@@ -1332,7 +1338,7 @@ async function fetchFromCloud(project, media, shortPart) {
   downloadAbort = controller;
   lastDownload = { project, media, shortPart };
   openDialog(`<div class="stack"><h2>Opening “${esc(project.title)}”</h2>
-    <p>Downloading <strong>${esc(media.name)}</strong> (${bytes(media.size)}) from your account. It opens as soon as it is here, and stays on this device afterwards.</p>
+    <p>Downloading <strong translate="no">${esc(media.name)}</strong> (${bytes(media.size)}) from your account. It opens as soon as it is here, and stays on this device afterwards.</p>
     <div class="bar"><div id="dl-bar" style="width:0%"></div></div><p id="dl-text" class="muted small" role="status" aria-live="polite">Starting…</p>
     <div class="row end"><button class="button ghost" data-action="close">Cancel</button></div></div>`);
   try {
@@ -1488,7 +1494,7 @@ async function askRoom(media, file, evict, cap, account = userId()) {
   if (userId() !== account || state.dialog || state.task) return null;
   return new Promise((resolve) => {
     openDialog(`<div class="stack"><h2>Not enough cloud space</h2>
-      <p>Your cloud space is ${bytes(cap)}. To keep <strong>${esc(media.name)}</strong> (${bytes(file.size)}) in the cloud, Relio has to delete your oldest videos from it:</p>
+      <p>Your cloud space is ${bytes(cap)}. To keep <strong translate="no">${esc(media.name)}</strong> (${bytes(file.size)}) in the cloud, Relio has to delete your oldest videos from it:</p>
       <ul class="evict-list">${evict.map((v) => `<li><span>${esc(names.get(v.mediaId) ?? 'An older video')}</span><span class="muted small">${bytes(v.bytes)}</span></li>`).join('')}</ul>
       <p class="muted small">Only the cloud copies are deleted. Projects stay, and devices that already have these videos keep them; other devices will need the file again.</p>
       <div class="row end"><button class="button ghost" id="room-keep">Keep them</button><button class="button primary" id="room-delete">Delete them and upload</button></div></div>`);
@@ -2522,7 +2528,7 @@ document.addEventListener('click', async (event) => {
   else if (action === 'manage-plan') {
     // Stops WayForPay's monthly charge; the plan stays until the month already paid for ends (api/pay.js).
     const note = $('#manage-note');
-    const until = state.plan?.sub?.next_billed_at ? ` You keep it until ${new Date(state.plan.sub.next_billed_at).toLocaleDateString()}.` : '';
+    const until = state.plan?.sub?.next_billed_at ? ` You keep it until ${new Date(state.plan.sub.next_billed_at).toLocaleDateString(LOCALE)}.` : '';
     if (!confirm(`Cancel your plan? Your card won’t be charged again.${until}`)) return;
     const response = await fetch('/api/pay?action=cancel', { method: 'POST', headers: { Authorization: `Bearer ${await accessToken()}` } }).catch(() => null);
     const body = await response?.json().catch(() => ({}));

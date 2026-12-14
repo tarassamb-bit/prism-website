@@ -86,6 +86,8 @@ window.prismAuth = (() => {
             </div>
           </main>
         </div>`;
+      // English or Ukrainian, under the form (i18n.js; the choice is remembered and the page reloads).
+      if (window.relioI18n) root.querySelector('.auth-panel')?.append(Object.assign(window.relioI18n.switcher(), { className: 'lang-switch lang-auth' }));
       wire();
     }
 

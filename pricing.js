@@ -141,7 +141,7 @@
 
   // Packs count for the calendar month they're bought in (usage starts again on the 1st): say until when, and ask late in the month.
   const monthEnd = () => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth() + 1, 0); };
-  const until = () => monthEnd().toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+  const until = () => monthEnd().toLocaleDateString(document.documentElement.lang === 'uk' ? 'uk' : undefined, { day: 'numeric', month: 'long' });
   const daysLeft = () => monthEnd().getDate() - new Date().getDate() + 1;
 
   // The add-on, offered once before checkout: true to add it, false without it, null when the person closes the box.

@@ -105,3 +105,4 @@
   background: var(--a-panel); color: var(--a-text); box-shadow: 0 12px 32px rgb(0 0 0 / 0.12); text-align: center; }
 .auth-signed-in p { margin: 0; }
 .auth-signed-in .auth-submit { display: block; text-align: center; text-decoration: none; }
+.lang-auth { display: flex; width: max-content; margin: 28px auto 0; }

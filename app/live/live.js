@@ -25,6 +25,8 @@ function setHtml(element, html) {
   return true;
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// Canvas text never reaches the page, so it goes through i18n.js here.
+const t = (text) => globalThis.relioI18n?.t(text) ?? text;
 const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** Stops what the recording screen runs in the background (updates, the graph and the tour). */
@@ -334,7 +336,7 @@ function render() {
     shownChannel = viewKey;
     const parent = encodeURIComponent(location.hostname);
     const dark = (document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-    view.innerHTML = `<div class="live-head"><span class="live-title"><strong>${esc(current.login)}</strong><span id="live-state" class="live-pill"></span></span>
+    view.innerHTML = `<div class="live-head"><span class="live-title"><strong translate="no">${esc(current.login)}</strong><span id="live-state" class="live-pill"></span></span>
         <span id="live-meta" class="muted small"></span>
         <button class="button primary" id="live-replay" hidden>Clip last 30 s</button><button class="button ghost" id="live-stop">Stop recording</button><button class="button ghost danger" id="live-delete">Delete</button></div>
       ${active ? `<div class="live-stage">
@@ -495,7 +497,7 @@ function play(clip) {
   tourDid(3);
   const dialog = document.createElement('dialog');
   dialog.className = 'live-watch';
-  dialog.innerHTML = `<div class="live-watch-head"><strong>${esc(clip.short.title)}</strong><button class="link" data-close aria-label="Close">✕</button></div>
+  dialog.innerHTML = `<div class="live-watch-head"><strong translate="no">${esc(clip.short.title)}</strong><button class="link" data-close aria-label="Close">✕</button></div>
     <video src="${esc(clip.short.video)}" poster="${esc(clip.short.poster)}" controls autoplay playsinline></video>
     <div class="row between"><span class="muted small">${clock(Date.parse(clip.at))} · ${esc(clip.why)} · ${Math.round(clip.duration)} s</span>
       <button class="button primary" data-download>Download</button></div>`;
@@ -557,7 +559,7 @@ function drawGraph() {
   if (!graph?.loud?.length) {
     ctx.fillStyle = 'rgba(128,128,128,.8)';
     ctx.font = '13px system-ui, sans-serif';
-    ctx.fillText(ACTIVE.includes(current?.state) ? 'Waiting for the first minute of the stream…' : 'No graph for this recording.', 12, height / 2);
+    ctx.fillText(t(ACTIVE.includes(current?.state) ? 'Waiting for the first minute of the stream…' : 'No graph for this recording.'), 12, height / 2);
     return;
   }
   const dataEnd = graph.start + (graph.loud.length - 1) * 1000;
@@ -602,7 +604,7 @@ function drawGraph() {
       const x1 = Math.max(0, xOf(graph.start + run * 1000)), x2 = Math.min(width, xOf(graph.start + (i - 1) * 1000));
       if (x2 > x1) {
         ctx.fillStyle = 'rgba(128,128,128,.12)'; ctx.fillRect(x1, 0, x2 - x1, height);
-        ctx.fillStyle = 'rgba(128,128,128,.9)'; if (x2 - x1 > 70) ctx.fillText(graph.chat[run] === null ? 'Not recorded' : 'Twitch ad', x1 + 6, 14);
+        ctx.fillStyle = 'rgba(128,128,128,.9)'; if (x2 - x1 > 70) ctx.fillText(t(graph.chat[run] === null ? 'Not recorded' : 'Twitch ad'), x1 + 6, 14);
       }
     }
     run = null;
@@ -618,9 +620,9 @@ function drawGraph() {
   }
   ctx.fillStyle = 'rgba(128,128,128,.9)';
   ctx.font = '11px system-ui, sans-serif';
-  ctx.fillText('−5 min', 4, height - 4);
-  ctx.fillText('now', width - 26, height - 4);
-  ctx.fillText(`chat max ${Math.round(chatMax)}/s`, width - 110, 14);
+  ctx.fillText(t('−5 min'), 4, height - 4);
+  ctx.fillText(t('now'), width - 26, height - 4);
+  ctx.fillText(t(`chat max ${Math.round(chatMax)}/s`), width - 110, 14);
   plotted = { graph, xOf, yOf, chatMax, loud, chat };
   if (hoverX !== null) readout(ctx, width, height, current);
 }

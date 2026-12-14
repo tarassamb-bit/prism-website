@@ -24,6 +24,7 @@
   <meta name="robots" content="noindex">
   <link rel="preload" href="fonts/SpaceGrotesk-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <script src="/i18n.js"></script>
   <script src="vendor/supabase-2.45.4.js" defer></script>
   <script src="supabase-client.js" defer></script>
   <script src="account.js" defer></script>
@@ -82,7 +83,7 @@
         </section>
         <section class="app-panel" id="settings" data-panel hidden>
           <p class="eyebrow">YOUR ACCOUNT</p><h2>Settings</h2>
-          <div class="info-card"><span class="card-eyebrow">SIGNED IN AS</span><p id="settings-email"></p><p>Sign in to the Relio app with this same account.</p><a class="button button-primary" href="/download">Download Relio <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></a></div>
+          <div class="info-card"><span class="card-eyebrow">SIGNED IN AS</span><p id="settings-email"></p><p>Sign in to the Relio app with this same account.</p><p data-lang-slot></p><a class="button button-primary" href="/download">Download Relio <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></a></div>
         </section>
       </div>
       <!-- account.js needs its sign-in form; signed-out visitors are sent to /login. -->
