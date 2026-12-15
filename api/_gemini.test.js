@@ -41,6 +41,10 @@ async function run(kind, extra = {}) {
   assert.deepEqual(await run('text', { judge: true }), [ember, mimo, ember]);
   assert.deepEqual(await run('image', { judge: true }), [ember, mimo, ember]);
   assert.deepEqual(await run('audio', { judge: true }), [mimo, mimo, mimo]);
+  // Make a video plans on Astra only; audio never goes there.
+  const astra = 'openai/gpt-6.3-astra';
+  assert.deepEqual(await run('image', { director: true }), [astra, astra]);
+  assert.deepEqual(await run('audio', { director: true }), [mimo, mimo, mimo]);
   // Every try keeps zero data retention.
   for (const kind of ['audio', 'image', 'text']) { await run(kind); for (const c of calls) assert.equal(c.provider.zdr, true); }
 

@@ -15,7 +15,8 @@
       "permanent": true
     },
     { "source": "/download", "destination": "/", "permanent": true },
-    { "source": "/welcome", "destination": "/", "permanent": true }
+    { "source": "/welcome", "destination": "/", "permanent": true },
+    { "source": "/makeavideo", "destination": "/app/makeavideo", "permanent": false }
   ],
   "rewrites": [
     {

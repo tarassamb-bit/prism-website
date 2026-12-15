@@ -13,6 +13,9 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 // MiMo for the same work. No free models: they are rate-limited exactly when they are needed.
 const DEFAULT_MODEL = 'xiaomi/mimo-v2.6-flash';
 const DEFAULT_FALLBACK = 'meta/muse-ember';
+// Make a video (app/makeavideo.js) marks its one planning request with `director`: Astra plans the whole edit from every
+// photo and frame. The batch variant only works through OpenRouter's batch API (hours), so it's the regular model.
+const DIRECTOR_MODEL = 'openai/gpt-6.3-astra';
 // Only providers that keep no data (zero data retention) and don't train on it; among those, the quickest to answer.
 const PROVIDER = { zdr: true, data_collection: 'deny', sort: 'latency' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,7 +80,7 @@ function toOpenRouter(body) {
   messages.push({ role: 'user', content });
   // A cap well above the longest real answer (about 5,400 tokens) stops a runaway answer from billing without limit.
   const request = { messages, temperature: body.generationConfig?.temperature ?? 0.2, max_tokens: MAX_OUTPUT_TOKENS, reasoning: { effort: 'low', exclude: true }, provider: PROVIDER };
-  return { kind: hasAudio ? 'audio' : hasImage ? 'image' : 'text', judge: body.judge === true && !hasAudio, wantsJSON: Boolean(schema), request };
+  return { kind: hasAudio ? 'audio' : hasImage ? 'image' : 'text', judge: body.judge === true && !hasAudio, director: body.director === true && !hasAudio, wantsJSON: Boolean(schema), request };
 }
 
 function cleanJSON(text) {
@@ -197,7 +200,7 @@ async function handler(req, res) {
   const fallback = process.env.OPENROUTER_FALLBACK_MODEL || DEFAULT_FALLBACK;
   // Audio: MiMo on its pinned provider, MiMo on any other provider, then MiMo once more with all the time left. A MiMo
   // timeout is usually one stalled provider. Text and images: MiMo, one Ember try, then MiMo with the time left.
-  const models = converted.kind === 'audio' ? [chosen, chosen, chosen] : converted.judge ? [fallback, chosen, fallback] : [chosen, fallback, chosen];
+  const models = converted.director ? [DIRECTOR_MODEL, DIRECTOR_MODEL] : converted.kind === 'audio' ? [chosen, chosen, chosen] : converted.judge ? [fallback, chosen, fallback] : [chosen, fallback, chosen];
   const audioProvider = process.env.OPENROUTER_AUDIO_PROVIDER || AUDIO_PROVIDER;
   let status = 503, reply = null;
   const failures = [];

@@ -16,6 +16,7 @@ import { addSample, estimateLeft } from './eta.js';
 import { configureSync, requestSync, syncStatus, onSyncStatus } from './sync.js';
 import { uploadVideo, downloadVideo, removeVideos, removeAllVideos, cloudUsage, CloudVideoError } from './cloudvideo.js';
 import { mountLive, mountLiveHome, unmountLive } from './live/live.js';
+import { mountMakeVideo, unmountMakeVideo } from './makeavideo.js';
 // Dates in the page's language for Ukrainian; English keeps the browser's own format.
 const LOCALE = globalThis.document?.documentElement.lang === 'uk' ? 'uk' : undefined;
 
@@ -145,6 +146,7 @@ async function route() {
       if (state.create?.project) { state.create.step = step; if (step > 2) state.create.custom = true; setScreen('create'); renderCreate(); }
       else startCreate();
     } else if (first === 'settings') await showSettings(second);
+    else if (first === 'makeavideo') showMakeVideo();
     else if (first === 'live') showLive(second === 'new' ? null : second === 'kick' && third ? `kick/${third}` : second);
     else if (first === 'games') { if (state.task?.project) await showGames(); else await showHome(); }
     else if (first === 'folder' && second) {
@@ -195,7 +197,7 @@ window.addEventListener('popstate', async () => {
 
 // MARK: Boot and the app shell (sidebar, title bar and sign-in card, as in the macOS app)
 
-const SCREEN_TITLES = { home: 'Home', create: 'Create Shorts', live: 'Live clipping', settings: 'Settings', games: 'Play while you wait' };
+const SCREEN_TITLES = { home: 'Home', create: 'Create Shorts', live: 'Live clipping', makeavideo: 'Make a video', settings: 'Settings', games: 'Play while you wait' };
 
 /** A login saved in this browser can outlive its session on the server (a password change ends every session): ask the
  * server, and if it says the session is gone, sign out here. Offline or a server error keeps the login. */
@@ -281,6 +283,7 @@ async function boot() {
 
 function setScreen(screen) {
   if (state.screen === 'live' && screen !== 'live') unmountLive();
+  if (state.screen === 'makeavideo' && screen !== 'makeavideo') unmountMakeVideo();
   state.screen = screen;
   $('.shell').dataset.view = screen;
   const title = screen === 'editor' ? (state.project?.title ?? 'Editor') : SCREEN_TITLES[screen];
@@ -337,7 +340,7 @@ function renderGate(message = '') {
     onSignedIn: async () => {
       state.session = (await db().auth.getSession()).data.session;
       // Signing out happens in Settings, so the address still says /app/settings: start at Home instead. Shared project/folder links are kept.
-      if (!/^\/app\/(project|folder|live|create)(?:\/|$)/.test(location.pathname)) { history.replaceState(null, '', '/app/'); await route(); }
+      if (!/^\/app\/(project|folder|live|create|makeavideo)(?:\/|$)/.test(location.pathname)) { history.replaceState(null, '', '/app/'); await route(); }
       renderGate();
       refreshUsage();
     },
@@ -1101,6 +1104,14 @@ function showLive(channel) {
   }
   setUrl(`/app/live/${channel ?? 'new'}`);
   mountLive($('#app'), db, channel, { home: () => showLive(), open: (key) => showLive(key) });
+}
+
+/** Make a video: many photos and videos in, one vertical video out (makeavideo.js). */
+function showMakeVideo() {
+  if (!state.session) return renderGate();
+  setScreen('makeavideo');
+  setUrl('/app/makeavideo');
+  mountMakeVideo($('#app'), { accessToken: accountToken(), day: localDay(), watermark: !paidPlan() });
 }
 
 async function showSettings(tab = state.settingsTab ?? 'account') {
@@ -2661,6 +2672,7 @@ document.addEventListener('click', async (event) => {
     else if (screen === 'create') startCreate();
     else if (screen === 'settings') showSettings();
     else if (screen === 'live') showLive();
+    else if (screen === 'makeavideo') showMakeVideo();
   }
   else if (action === 'settings-tab') showSettings(target.dataset.tab);
   else if (action === 'manage-plan') {

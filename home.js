@@ -20,7 +20,7 @@ import { samplePlayer } from './sample-player.js';
     position: 'Положення вертикального кадру', caption: 'Текст субтитрів', reset: 'Скинути',
     offer: 'Більше часу', rate: 'від 9 € на місяць',
     paid: '150 хвилин відео, 25 годин стрімів та експорт без водяного знака.', compare: 'Порівняти тарифи',
-    trySample: 'Редагувати приклад', noAccount: 'Без реєстрації',
+    trySample: 'Редагувати приклад',
   };
   if (uk) {
     $('#main').lang = 'uk';
