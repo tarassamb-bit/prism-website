@@ -748,7 +748,3 @@ details.insp-section:not([open]) { gap: 0; }
 .lang-switch button { font: inherit; padding: 6px 12px; border: 0; border-radius: 999px; background: none; color: var(--text2); cursor: pointer; }
 .lang-switch button:hover { color: var(--text); }
 .lang-switch [aria-pressed=true] { background: var(--text); color: var(--surface1); }
-
-/* Make a video (makeavideo.js) */
-.makevideo { display: grid; gap: 16px; }
-.makevideo-player { width: min(360px, 100%); aspect-ratio: 9 / 16; border-radius: 14px; background: #000; }

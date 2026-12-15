@@ -615,16 +615,4 @@ window.relioI18n?.start({
   'The edit contains an invalid time range. Choose a range within the source video.': 'Зміна містить хибний проміжок часу. Виберіть проміжок у межах вихідного відео.',
   'stopped': 'зупинився', '{} Short · recording since {}': '{1} Short · запис із {2}', '{} Shorts · recording since {}': '{1} Shorts · запис із {2}',
   '{} Short · started {}': '{1} Short · почато {2}', '{} Shorts · started {}': '{1} Shorts · почато {2}',
-  // Make a video
-  'Make a video': 'Зробити відео', 'Make a video · Relio Clips': 'Зробити відео · Relio Clips', 'Choose photos and videos': 'Виберіть фото й відео',
-  'Up to {} files. Relio AI picks the best moments and makes one video.': 'До {1} файлів. ШІ Relio вибере найкращі моменти й зробить одне відео.',
-  'Make my video': 'Зробити моє відео', '{} photos and {} videos chosen': 'Вибрано фото: {1}, відео: {2}',
-  '{} photos and {} videos chosen (only the first {})': 'Вибрано фото: {1}, відео: {2} (лише перші {3})',
-  'Looking at your files… {} of {}': 'Переглядаємо файли… {1} з {2}', 'Relio AI is planning your video…': 'ШІ Relio планує ваше відео…',
-  'Making your video… {}%': 'Створюємо відео… {1}%',
-  'None of these files could be opened. Try MP4 videos and JPEG or PNG photos.': 'Жоден із цих файлів не відкрився. Спробуйте відео MP4 і фото JPEG або PNG.',
-  'That’s too much to send at once. Choose fewer files.': 'Це забагато для одного разу. Виберіть менше файлів.',
-  'Relio AI couldn’t plan a video from these files. Try other photos or videos.': 'ШІ Relio не змогло спланувати відео з цих файлів. Спробуйте інші фото чи відео.',
-  'This browser can’t export video. Try a current Chrome, Edge or Safari.': 'Цей браузер не може експортувати відео. Спробуйте актуальний Chrome, Edge або Safari.',
-  'Something went wrong. Please try again.': 'Щось пішло не так. Спробуйте ще раз.',
 });
