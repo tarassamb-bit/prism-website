@@ -4,7 +4,6 @@ Disallow: /dashboard
 Disallow: /login
 Disallow: /signup
 Disallow: /account
-Disallow: /welcome
 Disallow: /api/
 
 User-agent: GPTBot
@@ -15,7 +14,6 @@ Disallow: /dashboard
 Disallow: /login
 Disallow: /signup
 Disallow: /account
-Disallow: /welcome
 Disallow: /api/
 
 Sitemap: https://relioclips.com/sitemap.xml

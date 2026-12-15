@@ -146,7 +146,8 @@ function layerBitmap(element, height) {
   const key = `${element.style}|${element.scale}|${element.highlighted}|${element.text}`;
   let canvas = layerCache.get(key);
   if (!canvas) {
-    canvas = new OffscreenCanvas(940, height);
+    canvas = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(940, height)
+      : Object.assign(document.createElement('canvas'), { width: 940, height: height });
     drawLayer(canvas.getContext('2d'), element.text, element.style, element.scale, element.highlighted);
     layerCache.set(key, canvas);
     if (layerCache.size > 300) layerCache.delete(layerCache.keys().next().value);

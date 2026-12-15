@@ -10,7 +10,7 @@ export const TOUR_STEPS = 8;
  * A hint has { step, target (CSS selector), text (HTML) } and, when the person moves on with a button, { button, then }:
  * `then` is the next stage, or 'finish'; `back` is the stage the Back button returns to.
  */
-export function hintFor({ stage, dialog, screen, running, createStep, shorts, made }) {
+export function hintFor({ stage, dialog, screen, running, createStep, shorts, made, custom }) {
   if (!stage || stage === 'done' || dialog) return null;
   if (stage === 'edit' || stage === 'export') {
     if (screen !== 'editor' || !shorts) return null;
@@ -21,13 +21,14 @@ export function hintFor({ stage, dialog, screen, running, createStep, shorts, ma
   if (running) {
     // On the games screen the hint sits on the game cards and goes away once a game is open, so it never covers a game.
     return screen === 'games' ? { step: 5, target: '.games-grid', text: 'Relio AI needs a few minutes. Pick a game while you wait: the progress stays in the corner.' }
-      : { step: 5, target: '#progress .progress-card', text: 'Relio AI is finding the best moments. This takes a few minutes, and the progress stays here.' };
+      : { step: 5, target: '#progress .progress-card', text: 'Relio AI is finding the best moments. Keep this tab open. You can play a game while you wait.' };
   }
   // Someone who comes back with Shorts already made is sent to them, not told to start over.
   if (screen === 'home' && made) return { step: 6, target: '.project-card', text: 'Your Shorts are in this project. Open it to watch, edit and export them.' };
   if (screen === 'home') return { step: 1, target: '.start-card', text: 'Start here: choose a video and Relio makes Shorts from it.' };
   if (screen === 'create') {
     if (createStep === 1) return { step: 2, target: '.drop-card', text: 'Choose a video from your device, or drop it here.' };
+    if (createStep === 2 && !custom) return { step: 3, target: '[data-create="auto"]', text: 'Check the minutes, then select <strong>Make Shorts with Auto</strong>. Customize settings to choose a range, topic or caption style.' };
     if (createStep === 2) return { step: 3, target: '[data-create="next"]', text: 'Pick how many Shorts and how long. Not sure? Keep <strong>Auto</strong> and press Next.' };
     if (createStep === 3) return { step: 3, target: '[data-create="next"]', text: 'Choose a caption style, or keep <strong>Auto</strong>. Then press Next.' };
     if (createStep === 4) return { step: 4, target: '[data-create="make"]', text: 'Pick the kind of video, or keep <strong>Auto</strong>. Then press <strong>Make Shorts</strong>.' };

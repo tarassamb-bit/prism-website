@@ -22,7 +22,7 @@ test('sync discards a network response from the previous account', async () => {
       order() { return this; }, limit() { return this; }, gt() { return this; }, in() { return this; },
       then(resolve, reject) {
         if (columns.includes('data')) { requested(); return response.then(resolve, reject); }
-        return Promise.resolve({ data: [{ id: 'p', updated_at: 'new' }], error: null }).then(resolve, reject);
+        return Promise.resolve({ data: [{ id: 'p', updated_at: 'new' }], count: 1, error: null }).then(resolve, reject);
       },
     };
   } };
@@ -53,7 +53,7 @@ test('sync keeps other accounts deletions and acknowledges only owned legacy row
       delete() { deleting = true; return this; }, select() { return this; }, eq() { return this; },
       in(field, ids) { sent.push(...ids); return this; }, order() { return this; }, limit() { return this; }, gt() { return this; },
       then(resolve, reject) {
-        return Promise.resolve({ data: deleting ? [{ id: 'p' }, { id: 'legacy-owned' }] : [], error: null }).then(resolve, reject);
+        return Promise.resolve({ data: deleting ? [{ id: 'p' }, { id: 'legacy-owned' }] : [], count: 0, error: null }).then(resolve, reject);
       },
     };
   } };
@@ -84,7 +84,7 @@ test('local conflict winner keeps merged cloud media status on this device as we
       then(resolve, reject) {
         const data = table === 'cloud_folders' ? [] : writing ? [{ id: 'p', updated_at: 'written' }]
           : columns.includes('data') ? [{ id: 'p', updated_at: '2026-01-01', data: cloud }] : [{ id: 'p', updated_at: '2026-01-01' }];
-        return Promise.resolve({ data, error: null }).then(resolve, reject);
+        return Promise.resolve({ data, count: data.length, error: null }).then(resolve, reject);
       },
     };
   } };
@@ -115,8 +115,9 @@ test('sync reads beyond 10,000 cloud items before deciding a local item was dele
       gt(field, value) { cursor = value; return this; }, in() { return this; },
       then(resolve, reject) {
         if (table === 'cloud_projects') pages++;
-        const data = table === 'cloud_projects' ? cloud.filter((row) => cursor === null || row.id > cursor).slice(0, 1000) : [];
-        return Promise.resolve({ data, error: null }).then(resolve, reject);
+        const remaining = table === 'cloud_projects' ? cloud.filter((row) => cursor === null || row.id > cursor) : [];
+        const data = remaining.slice(0, 750);
+        return Promise.resolve({ data, count: remaining.length, error: null }).then(resolve, reject);
       },
     };
   } };
@@ -125,13 +126,20 @@ test('sync reads beyond 10,000 cloud items before deciding a local item was dele
   vm.runInContext(code, context);
   context.configureSync({ db: () => db, userId: () => 'first' });
   await context.sync();
-  assert.equal(pages, 11);
+  assert.equal(pages, 14);
   assert.equal(dropped, 0);
   assert.equal(vm.runInContext('syncStatus().state', context), 'ok');
 });
 
-test('sync fails safely on an incomplete or repeating cloud inventory', async () => {
-  for (const badPage of [null, Array.from({ length: 1000 }, (_, i) => ({ id: String(i).padStart(4, '0'), updated_at: 'same' }))]) {
+test('sync fails safely on incomplete, repeating or changing inventories', async () => {
+  const first = { data: [{ id: 'a', updated_at: 'same' }], count: 2 };
+  for (const pages of [
+    [{ data: null, count: 0 }],
+    [{ data: [], count: null }],
+    [first, { data: [], count: 0 }],
+    [first, { ...first, count: 1 }],
+    [first, { data: [{ id: 'b', updated_at: 'same' }], count: 2 }],
+  ]) {
     let dropped = 0;
     const store = {
       listProjects: async () => [{ id: 'local', owner: 'first', dirty: false, syncedAt: 'same' }],
@@ -140,13 +148,14 @@ test('sync fails safely on an incomplete or repeating cloud inventory', async ()
     };
     const db = { from() { return {
       select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return this; }, gt() { return this; },
-      then(resolve, reject) { return Promise.resolve({ data: badPage, error: null }).then(resolve, reject); },
+      then(resolve, reject) { return Promise.resolve(pages.shift()).then(resolve, reject); },
     }; } };
     const code = readFileSync(new URL('../sync.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
     const context = vm.createContext({ store, mergePlan, resolveConflict, setTimeout: () => 1, clearTimeout() {}, Date, console });
     vm.runInContext(code, context);
     context.configureSync({ db: () => db, userId: () => 'first' });
     await context.sync();
+    assert.equal(pages.length, 0);
     assert.equal(dropped, 0);
     assert.equal(vm.runInContext('syncStatus().state', context), 'error');
   }

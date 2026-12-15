@@ -1,26 +1,53 @@
 // Vercel daily cron: deletes every project nobody edited for its plan's days (Free 1, Tier 1 2, Creator 5, Studio 7), with its stored video, even for people who never open
-// the app again. A video another project of the same account still uses stays. The app applies the same rule after each
-// sync (expireUntouched in app/app.js); a browser that still holds a deleted project drops it on its next sync.
+// the app again. A video another project of the same account still uses stays. Browsers mirror confirmed deletions
+// on sync. They never decide to delete a project using a locally cached plan or device clock.
 const { HttpError, send, fail, supabase } = require('./_lib');
 const { deleteObject } = require('./_r2');
 
-// How long an untouched project is kept, by plan. Keep in step with KEEP_DAYS in app/app.js.
+// How long an untouched project is kept, by plan. Keep in step with KEEP_DAYS in app/retention.js.
 const KEEP_DAYS = { free: 1, tier1: 2, creator: 5, studio: 7 };
 const DAY = 86_400_000;
+
+// A successful REST response may contain only part of the table, even when it is shorter than our requested limit.
+// Require exact counts and a stable, unique ordering before treating an absent subscription or video as unused.
+async function inventory(read, query, order, label) {
+  const rows = [], seen = new Set();
+  let total;
+  const failRead = () => { throw new HttpError(502, `Could not read all ${label}.`); };
+  do {
+    const { response, body } = await read(`${query}&order=${order.map(k => k + '.asc').join(',')}&limit=500&offset=${rows.length}`,
+      { headers: { Prefer: 'count=exact' } });
+    const range = response.headers?.get('content-range')?.match(/^(?:(\d+)-(\d+)|\*)\/(\d+)$/);
+    if (!response.ok || !Array.isArray(body) || !range) failRead();
+    total ??= Number(range[3]);
+    if (!Number.isSafeInteger(total) || total !== Number(range[3]) || rows.length + body.length > total) failRead();
+    if (!body.length && total !== 0) failRead();
+    if (body.length && (Number(range[1]) !== rows.length || Number(range[2]) !== rows.length + body.length - 1)) failRead();
+    for (const row of body) {
+      if (order.some(k => typeof row?.[k] !== 'string' || !row[k])) failRead();
+      const key = JSON.stringify(order.map(k => row[k]));
+      if (seen.has(key)) failRead();
+      seen.add(key);
+      rows.push(row);
+    }
+  } while (rows.length < total);
+  return rows;
+}
 
 /** Each account's days from its active plan (the longest if it has several); accounts without one are Free. */
 async function loadKeepDays(read = supabase) {
   const [subs, prices] = await Promise.all([
-    read('subscriptions?select=user_id,price_id&status=in.(active,trialing,past_due)'),
-    read('plan_prices?select=price_id,tier'),
+    inventory(read, 'subscriptions?select=id,user_id,price_id&status=in.(active,trialing,past_due)', ['id'], 'subscriptions'),
+    inventory(read, 'plan_prices?select=price_id,tier', ['price_id'], 'prices'),
   ]);
-  // Never guess short: an unreadable plan list would delete paid accounts' projects early.
-  if (!subs.response.ok || !Array.isArray(subs.body) || !prices.response.ok || !Array.isArray(prices.body)) throw new HttpError(502, 'Could not read plans.');
-  const tierOf = new Map(prices.body.map((p) => [p.price_id, p.tier]));
+  const tierOf = new Map(prices.map((p) => [p.price_id, p.tier]));
   const days = new Map();
-  for (const { user_id, price_id } of subs.body) {
-    const d = KEEP_DAYS[tierOf.get(price_id)];
-    if (d) days.set(user_id, Math.max(days.get(user_id) ?? 0, d));
+  for (const { user_id, price_id } of subs) {
+    if (typeof user_id !== 'string' || !user_id) throw new HttpError(502, 'Incomplete subscription.');
+    // Unknown price or tier: protect this account until its plan can be confirmed.
+    const tier = tierOf.get(price_id);
+    const d = Object.hasOwn(KEEP_DAYS, tier) && tier !== 'free' ? KEEP_DAYS[tier] : Infinity;
+    days.set(user_id, Math.max(days.get(user_id) ?? 0, d));
   }
   return (user) => days.get(user) ?? KEEP_DAYS.free;
 }
@@ -39,20 +66,8 @@ function plan(rows, now, daysFor = () => KEEP_DAYS.studio) {
 
 /** Read the complete inventory before planning deletions: an unseen project may still use an old project's video. */
 async function readProjects(read = supabase) {
-  const rows = [];
-  const size = 500;
-  let after = null;
-  while (true) {
-    const cursor = after ? `&or=(user_id.gt.${encodeURIComponent(after.user_id)},and(user_id.eq.${encodeURIComponent(after.user_id)},id.gt.${encodeURIComponent(after.id)}))` : '';
-    const query = `cloud_projects?select=id,user_id,updated_at,updated:data->>updated,created:data->>created,media:data->media&order=user_id.asc,id.asc&limit=${size}${cursor}`;
-    const { response, body } = await read(query);
-    if (!response.ok || !Array.isArray(body)) throw new HttpError(502, 'Could not read projects.');
-    rows.push(...body);
-    if (body.length < size) return rows;
-    const last = body.at(-1);
-    if (typeof last?.id !== 'string' || typeof last?.user_id !== 'string' || (after && (last.user_id < after.user_id || (last.user_id === after.user_id && last.id <= after.id)))) throw new HttpError(502, 'Could not page through projects.');
-    after = { user_id: last.user_id, id: last.id };
-  }
+  return inventory(read, 'cloud_projects?select=id,user_id,updated_at,updated:data->>updated,created:data->>created,media:data->media',
+    ['user_id', 'id'], 'projects');
 }
 
 /** Delete only unchanged rows, then check the remaining projects again before deleting candidate videos. */
@@ -90,8 +105,11 @@ module.exports = async (req, res) => {
     if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) throw new HttpError(401, 'Not allowed.');
     // Plans first: a renewal or cancellation decides how long this account's projects are kept.
     const W = require('./_wayforpay');
-    const plans = await W.syncPlans().catch((error) => ({ error: error.message }));
-    const orders = await W.settleOpen().catch((error) => ({ error: error.message }));
+    const plans = await W.syncPlans().catch(() => null);
+    const orders = await W.settleOpen().catch(() => null);
+    if (!plans || plans.error || plans.skipped || !orders || orders.error || orders.skipped) {
+      throw new HttpError(502, 'Could not confirm billing state. Cleanup skipped.');
+    }
     const result = { ...(await cleanupExpired(Date.now(), supabase, deleteObject, await loadKeepDays())), orders, plans };
     console.log(JSON.stringify({ cleanup: true, ...result }));
     send(res, 200, result);

@@ -24,17 +24,19 @@
   <link rel="preload" href="fonts/Montserrat-ExtraBold-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="/caption-fonts.css">
   <link rel="stylesheet" href="clip-demo.css">
   <script src="/i18n.js"></script>
   <script src="site.js" defer></script>
   <script src="/bug-report.js" defer></script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://relioclips.com/#org", "name": "Relio Clips", "url": "https://relioclips.com/", "logo": "https://relioclips.com/icon-512.png"}, {"@type": "SoftwareApplication", "name": "Relio Clips", "url": "https://relioclips.com/", "description": "Turns long videos into vertical Shorts with captions, in your browser. AI finds highlights in long videos and Twitch or Kick streams.", "operatingSystem": "Web, Windows, macOS, Linux", "applicationCategory": "MultimediaApplication", "publisher": {"@id": "https://relioclips.com/#org"}, "image": "https://relioclips.com/og-image.png"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://relioclips.com/#org", "name": "Relio Clips", "url": "https://relioclips.com/", "logo": "https://relioclips.com/icon-512.png"}, {"@type": "SoftwareApplication", "name": "Relio Clips", "url": "https://relioclips.com/", "description": "Turns long videos into vertical Shorts with captions, in your browser. AI finds highlights in long videos and Twitch or Kick streams.", "operatingSystem": "Web browser", "applicationCategory": "MultimediaApplication", "publisher": {"@id": "https://relioclips.com/#org"}, "image": "https://relioclips.com/og-image.png"}]}</script>
   <!-- Vercel Web Analytics and Speed Insights: cookieless page views and load times. -->
   <script src="/analytics.js" defer></script>
   <script defer src="/vendor/supabase-2.45.4.js"></script>
   <script defer src="/supabase-client.js"></script>
   <script defer src="/turnstile.js"></script>
-  <script defer src="/home.js"></script>
+  <script defer src="/handoff.js"></script>
+  <script type="module" src="/home.js"></script>
   <script defer src="/clip-demo.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script defer src="/_vercel/speed-insights/script.js"></script>
@@ -88,6 +90,7 @@
         <p class="hero-description" data-copy="intro">Relio’s AI finds highlights in long videos, keeps the action in frame, and adds captions.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="/signup?next=%2Fapp%2Fcreate" data-cta data-entry>Create a Short for free <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="sample-link" href="/sample" data-edit-sample><span data-copy="trySample">Edit this sample</span><small data-copy="noAccount">No sign-up</small></a>
         </div>
         <p class="hero-footnote" data-copy="free">20 free minutes a month. No card needed.</p>
       </div>
@@ -101,31 +104,38 @@
           </svg>
           <div class="cut-source">
             <div class="cut-footage">
-              <video id="source" autoplay loop muted playsinline preload="auto" poster="/assets/wave.jpg" src="/assets/wave.mp4?v=2" aria-label="Surfer riding a breaking wave"></video>
-              <canvas id="demo-frame" width="960" height="540" aria-hidden="true" hidden></canvas>
+              <video id="source" muted playsinline preload="auto" aria-label="Original video"></video>
               <div class="crop-guide"></div>
-              <span class="live-sample" data-copy="liveSample">Sample stream</span>
+              <span class="live-sample" data-copy="liveSample">Sample chat</span>
               <div class="stream-chat" aria-hidden="true">
                 <span data-copy="reaction1">Wait for it…</span>
-                <span data-copy="reaction2">What a wave!</span>
+                <span data-copy="reaction2">A xylophone?!</span>
                 <span data-copy="reaction3">Clip that!</span>
               </div>
             </div>
             <div class="cut-transport">
-              <button id="demo-play" aria-label="Play demo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l14 9-14 9z"/></svg></button>
+              <button id="demo-play" aria-label="Play demo" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l14 9-14 9z"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+              </button>
               <div class="demo-track">
                 <svg class="chat-activity" aria-hidden="true" viewBox="0 0 240 36" preserveAspectRatio="none">
                   <path d="M0 29L8 27 16 28 24 24 32 28 40 26 48 27 56 24 64 28 72 26 80 22 88 25 96 23 104 24 112 20 120 22 128 16 136 18 144 11 152 14 160 6 168 10 176 3 184 7 192 5 200 11 208 9 216 15 224 14 232 18 240 16V36H0Z"/>
                 </svg>
-                <input id="demo-time" type="range" min="0" max="5.25" value="4.63" step="0.01" aria-label="Demo position">
+                <input id="demo-time" type="range" min="0" max="1" value="0" step="0.01" aria-label="Demo position">
               </div>
-              <span id="demo-clock">0:04</span>
+              <span id="demo-clock">0:00</span>
+              <button id="demo-audio" aria-label="Turn on sound" aria-pressed="false">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="m16 10 5 5m0-5-5 5"/><path d="M16 8c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/></svg>
+              </button>
               <label class="demo-styles" title="Caption style">
                 <svg class="icon" aria-hidden="true"><use href="#i-captions"/></svg>
                 <span class="sr-only" data-copy="styles">Caption style</span>
                 <select id="demo-style">
                   <option value="viral" data-copy="highlight">Highlight</option>
-                  <option value="bold" data-copy="bold">Bold</option>
+                  <option value="boldCaps" data-copy="bold">Bold</option>
+                  <option value="highlightBox">Highlight box</option>
+                  <option value="podcast">Podcast</option>
                   <option value="minimal" data-copy="minimal">Minimal</option>
                 </select>
               </label>
@@ -133,10 +143,17 @@
           </div>
           <div class="cut-vertical">
             <canvas width="540" height="960" aria-hidden="true"></canvas>
-            <span id="sample-line">Inside the <b>wave</b></span>
           </div>
         </div>
-        <figcaption id="demo-error" role="status" hidden data-copy="error">Playback unavailable. You can still try the caption styles.</figcaption>
+        <figcaption>
+          <div class="demo-picker" role="group" aria-label="Choose an example">
+            <button type="button" data-sample="podcast"><img src="/assets/samples/podcast.jpg" alt="">Podcast</button>
+            <button type="button" data-sample="gameplay"><img src="/assets/samples/gameplay.jpg" alt="">Gaming</button>
+            <button type="button" data-sample="explainer"><img src="/assets/samples/explainer.jpg" alt="">Ukrainian</button>
+          </div>
+          <div class="demo-detail"><span id="demo-length"></span><a id="demo-credit" translate="no" href="/assets/samples/credits.txt"></a></div>
+          <p id="demo-error" role="status" hidden data-copy="error">Playback unavailable. Try another example or reload.</p>
+        </figcaption>
       </figure>
     </section>
     <div class="timeline-ruler container" aria-hidden="true"></div>
@@ -187,6 +204,7 @@
     <dialog id="editor-view" aria-labelledby="editor-title">
       <form method="dialog">
         <h2 id="editor-title" data-copy="editorTitle">Your Short</h2>
+        <a class="text-link" href="/sample" data-edit-sample data-copy="trySample">Edit this sample</a>
         <button type="submit" data-copy="close">Close</button>
       </form>
       <div class="short-output"></div>
@@ -198,20 +216,7 @@
       </div>
       <div class="ticket-end"><a class="button button-primary" href="/pricing"><span data-copy="compare">Compare plans</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
     </aside>
-    <p class="container credit"><span data-copy="demo">Demo footage by</span> <a href="https://www.pexels.com/video/a-surfer-rides-a-wave-in-the-ocean-9542977/">Marcus Cardoso</a> &amp; <a href="https://www.pexels.com/video/man-doing-a-skateboard-trick-5362616/">Allan Mas</a> / Pexels</p>
-    <dialog id="handoff" aria-labelledby="handoff-title">
-      <button id="close-handoff" aria-label="Close">×</button>
-      <h2 id="handoff-title" data-copy="continue">Continue on your computer</h2>
-      <form id="handoff-form">
-        <p data-copy="aboutLink">Relio runs on a computer. We’ll email a sign-in link and create a free account if you’re new.</p>
-        <label><span data-copy="email">Email address</span><input type="email" name="email" autocomplete="email" required></label>
-        <div id="human"></div>
-        <p id="handoff-error" role="alert"></p>
-        <button class="button button-primary" type="submit" data-copy="send">Email me a link</button>
-        <p class="terms"><span data-copy="agree">By continuing, you agree to our</span> <a href="/terms" data-copy="terms">Terms</a> <span data-copy="and">and</span> <a href="/privacy" data-copy="privacy">Privacy Policy</a>.</p>
-      </form>
-      <p id="handoff-sent" role="status" hidden data-copy="success">Check your inbox on your computer and open the link to sign in.</p>
-    </dialog>
+    <p class="container credit"><span data-copy="demo">Demo footage by</span> <a href="https://www.pexels.com/video/man-doing-a-skateboard-trick-5362616/">Allan Mas</a> / Pexels · <a href="/assets/samples/credits.txt">Sample footage credits</a></p>
   </main>
   <footer class="site-footer">
     <div class="container footer-top">
@@ -221,7 +226,7 @@
         <a class="button button-primary footer-cta" href="/signup">Try it free</a>
       </div>
       <nav class="footer-cols" aria-label="Footer navigation">
-        <div><h2 class="footer-title">Product</h2><a href="/features">Features</a><a href="/how-it-works">How it works</a><a href="/pricing">Pricing</a><a href="/changelog">Changelog</a><a href="/download">Download</a></div>
+        <div><h2 class="footer-title">Product</h2><a href="/features">Features</a><a href="/how-it-works">How it works</a><a href="/pricing">Pricing</a><a href="/changelog">Changelog</a></div>
         <div><h2 class="footer-title">Support</h2><a href="/faq">Help &amp; FAQs</a><a href="/login">Your account</a><a href="#feedback" data-bug-report="feedback">Send feedback</a><a href="#report-bug" data-bug-report>Report a bug</a><a href="mailto:support@relioclips.com">support@relioclips.com</a></div>
         <div><h2 class="footer-title">Company</h2><a href="/about">About</a><a href="/terms">Terms of Service</a><a href="/terms#delivery">Ordering &amp; delivery</a><a href="/refund">Refunds</a><a href="/privacy">Privacy</a></div>
       </nav>

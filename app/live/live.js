@@ -514,6 +514,7 @@ function play(clip) {
       if (!blob.size) throw new Error('Empty download');
       const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${clip.short.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Relio Short'}.mp4` });
       link.click();
+      window.prismTrack?.('live_downloaded');
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
       button.textContent = 'Downloaded';
     } catch {

@@ -1,0 +1,39 @@
+Relio Clips | Public sample editor
+https://relioclips.com/sample
+
+Each example is an excerpt prepared from a longer video. Relio trimmed the
+source, normalized the sound, resized and transcoded the recording, and
+prepared a thumbnail, a vertical crop and timed captions. The edits and
+thumbnails are available under the same license as each source. These
+licenses apply to the example media. No endorsement is implied.
+
+PODCAST
+DTNS LABS Interview - Richard Kowalski, Consumer Electronics Association
+Daily Tech News Show, 10 January 2018
+https://commons.wikimedia.org/wiki/File:DTNS_LABS_Interview_-_Richard_Kowalski%2C_Consumer_Electronics_Association.webm
+Excerpt from 00:17.80 to 00:29.40
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+GAMING
+Fantastic Contraption - Alexandra the Unicorn
+Sarah Northway
+https://commons.wikimedia.org/wiki/File:Fantastic_Contraption_-_Alexandra_the_Unicorn.webm
+Excerpt from 00:18.70 to 00:30.20
+Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+https://creativecommons.org/licenses/by-sa/3.0/
+
+UKRAINIAN
+Can you trust Wikipedia – Wikimedia Ukraine 2024 video tutorial
+Wikimedia Ukraine. Written and presented by Anton Protsiuk.
+Camera by Viktor Chornomyz and Oleksandr Kotliar. Edited by Viktor Chornomyz.
+Music by Twin Musicom, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:Can_you_trust_Wikipedia_%E2%80%93_Wikimedia_Ukraine_2024_video_tutorial.webm
+Excerpt from 00:16.88 to 00:29.48
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+When sharing a clip, credit its creators, link the original and the license,
+and describe any changes you made. Share adaptations of ShareAlike material
+under the same or a compatible license. Keep these credits with your post
+if the platform removes video metadata.

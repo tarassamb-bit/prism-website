@@ -39,12 +39,16 @@ export async function runClippingBrowserChecks() {
     }
     check(Math.abs(frames - edit.duration * 48000) <= 2, 'Audio trim lost more than boundary rounding');
     results.push({ check: 'decoded stereo PCM inside boundaries', frames });
+    const uhd = R.exportSettings('uhd');
+    const supports4K = await m.canEncodeVideo(uhd.codec, { width: uhd.width, height: uhd.height, bitrate: uhd.bitrate }).catch(() => false);
     for (const [name, settings, width, height] of [
       ['fill', {}, 720, 1280], ['fit', { fitToFrame: true }, 720, 1280],
       ['split', { splitScreen: true }, 720, 1280], ['muted', { isMuted: true }, 720, 1280],
       ['1080p', {}, 1080, 1920],
+      ...(supports4K ? [['4K', {}, 2160, 3840]] : []),
     ]) {
-      const blob = await R.render(source, { ...edit, ...settings }, { width, height, bitrate: 2e6 });
+      const options = name === '4K' ? uhd : { width, height, bitrate: 2e6 };
+      const blob = await R.render(source, { ...edit, ...settings }, options);
       const decoded = await M.openSource(new File([blob], `${name}.mp4`, { type: 'video/mp4' }));
       try {
         check(decoded.width === width && decoded.height === height, `${name} dimensions`);

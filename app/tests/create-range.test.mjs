@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { autoSettings, clipRange, quoteAnalysis, minuteLabel } from '../create.js';
 import { regionInterval } from '../engine/models.js';
 
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const defaultLine = app.match(/const defaultCustomEnd = [^\n]+/)[0];
 const rangeFn = app.slice(app.indexOf('function rangeProblem('), app.indexOf('\nfunction renderCreate('));
-let free = false;
-const context = vm.createContext({ clock: (seconds) => `${seconds}s`, freePlan: () => free });
+const context = vm.createContext({});
 vm.runInContext(`${defaultLine}\n${rangeFn}\nthis.defaultCustomEnd = defaultCustomEnd;`, context);
 
 test('the default custom end stays inside videos of different lengths', () => {
@@ -27,19 +27,75 @@ test('invalid or incomplete custom ranges are rejected before generation', () =>
   }
 });
 
-test('a possible first-analysis limit is shown before setup without blocking or assuming a repeat charge', () => {
-  assert.equal(context.firstAnalysisNotice(600, { allowance: 20, used: 5 }), null);
-  assert.equal(context.firstAnalysisNotice(600, null), null);
-  const notice = context.firstAnalysisNotice(3600, { allowance: 20, used: 5 });
-  assert.match(notice, /15 min remaining/);
-  assert.match(notice, /first analysis/i);
-  assert.match(notice, /analyzed it before.*charge may differ/i);
-  assert.match(notice, /checked again/i);
+test('a short selection caps both the picker and Auto, even after changing a manual count', () => {
+  const c = { ...autoSettings(), media: { duration: 3600 }, customStart: 5, customEnd: 10 };
+  assert.equal(clipRange(c).target, 42);
+  for (const region of ['firstHalf', 'lastHalf']) assert.equal(clipRange({ ...c, region }).max, 21);
+  assert.deepEqual(clipRange({ ...c, region: 'custom', count: 40 }), { start: 300, end: 600, max: 4, count: 4, target: 4 });
+  assert.equal(clipRange({ ...c, region: 'custom' }).target, 4);
+  assert.equal(clipRange({ ...c, region: 'custom', customEnd: 6.5 }).target, 1);
+  assert.throws(() => clipRange({ ...c, region: 'custom', customEnd: NaN }));
 });
 
-test('on Free a long video counts at most 20 minutes, so a fresh account can try an hour-long recording', () => {
-  free = true;
-  assert.equal(context.firstAnalysisNotice(3600, { allowance: 20, used: 0 }), null);
-  assert.match(context.firstAnalysisNotice(3600, { allowance: 20, used: 5 }), /20 minutes/);
-  free = false;
+function quote({ tier = 'free', used = 0, allowance = 20, runs = 0, charge = 0, reserved = false, missing = false } = {}, seconds = 3600) {
+  const db = {
+    from(table) {
+      assert.equal(table, 'usage_videos');
+      return { select() { return this; }, eq(k, v) { assert.equal(v, k === 'video' ? 'key' : 'user'); return this; },
+        limit: async () => ({ data: reserved ? [{ video: 'key' }] : [] }) };
+    },
+    rpc: async (name) => name === 'my_analysis_quote' ? { error: { code: 'PGRST202' } }
+      : { data: [{ my_plan: { tier }, my_usage: { used, allowance }, my_reanalysis: { runs, charge } }[name]], error: missing },
+  };
+  return quoteAnalysis(db, 'user', 'key', seconds);
+}
+
+test('one quote reads the server charge and remaining balance together and fails closed on malformed or failed reads', async () => {
+  const price = { runs: 1, cost: 10, remaining: 0, capped: false };
+  const request = (response) => quoteAnalysis({ rpc: async (name, args) => {
+    assert.equal(name, 'my_analysis_quote');
+    assert.deepEqual(args, { p_video: 'key', p_minutes: 60 });
+    return response;
+  } }, 'user', 'key', 3600);
+  assert.deepEqual(await request({ data: [price] }), { key: 'key', runs: 1, cost: 10, left: 0, capped: false });
+  for (const result of [{ error: { code: '503' } }, { data: [] }, { data: [{ ...price, cost: null }] },
+    { data: [{ ...price, remaining: NaN }] }, { data: [{ ...price, runs: -1 }] }]) await assert.rejects(request(result), /Usage unavailable/);
+});
+
+test('before rollout show the current allowance and full-source cost, the Free cap, and actual repeat charges', async () => {
+  const paid = await quote({ tier: 'creator', allowance: 450, used: 400 });
+  assert.equal(paid.cost, 60);
+  assert.equal(paid.left, 50);
+  assert.equal((await quote({ tier: 'free', used: 5 })).left, 15);
+  assert.equal((await quote({})).cost, 20);
+  assert.equal((await quote({}, 600)).cost, 10);
+  assert.equal((await quote({ reserved: true, runs: 1, charge: 10 })).cost, 10);
+  assert.equal((await quote({ reserved: true, used: 20 })).cost, 0);
+  assert.equal(minuteLabel(3.5), '3 min 30 s');
+  assert.equal(minuteLabel(20, true), '20 хв');
+  await assert.rejects(quote({ missing: true }));
+});
+
+test('one click starts Auto with the defaults and custom settings still work', async () => {
+  const calls = [];
+  const c = { ...autoSettings(), media: { duration: 600 }, customEnd: 10, step: 2, quote: { cost: 10, left: 20 }, project: {} };
+  const ctx = vm.createContext({ state: { create: c }, autoSettings, makeShorts: (...args) => calls.push(args), renderCreate() {} });
+  vm.runInContext(defaultLine + '\n' + rangeFn + app.slice(app.indexOf('async function createAction('), app.indexOf('// MARK: Settings')), ctx);
+  await ctx.createAction('auto');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1].captionStyle, 'auto');
+  assert.equal(calls[0][1].videoType, 'auto');
+  assert.equal(calls[0][1].count, 0);
+  await ctx.createAction('custom');
+  assert.equal(c.custom, true);
+  c.count = 3;
+  c.style = 'minimal';
+  await ctx.createAction('next');
+  await ctx.createAction('next');
+  await ctx.createAction('make');
+  assert.equal(calls[1][1].count, 3);
+  assert.equal(calls[1][1].captionStyle, 'minimal');
+  c.quote.left = 0;
+  await ctx.createAction('make');
+  assert.equal(calls.length, 2);
 });

@@ -9,7 +9,7 @@ export const GATEWAY_URL = ['localhost', '127.0.0.1'].includes(globalThis.locati
 
 const MESSAGES = {
   signIn: 'Sign in to your Relio account to use Relio AI.',
-  usageLimit: "You've reached your beta usage limit. Ask for a promo code to get more, then enter it in Settings › Usage.",
+  usageLimit: 'Check the updated cost and remaining minutes before trying again.',
   audioExport: 'Could not prepare audio for Relio AI. Your existing Shorts were kept.',
   requestTooLarge: 'This Relio AI request exceeds the safe upload size. Choose a shorter source region.',
   noDistinctClips: 'No new distinct moments were found in this range. Try another region or length. Your existing clips were kept.',

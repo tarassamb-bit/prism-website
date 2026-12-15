@@ -1,4 +1,4 @@
-// Keeps this account's projects and folders in Supabase, so they follow the account to any browser. Videos stay on each device.
+// Keeps this account's projects and folders in Supabase, so they follow the account to any browser. Eligible videos upload separately after sync.
 // A change made here is sent a moment after it is saved; on sign-in and whenever it is asked, the cloud is compared with this device.
 import { mergePlan, resolveConflict } from './engine/syncplan.js';
 import * as store from './store.js';
@@ -67,24 +67,26 @@ const batches = (list, size) => Array.from({ length: Math.ceil(list.length / siz
 
 async function fetchCloud(db, table, userId) {
   const rows = [];
-  let after = null;
+  let after = null, total = null;
   while (true) {
     checkAccount(userId);
-    let query = db.from(table).select('id, updated_at').eq('user_id', userId).order('id').limit(1000);
+    let query = db.from(table).select('id, updated_at', { count: 'exact' }).eq('user_id', userId).order('id').limit(1000);
     if (after !== null) query = query.gt('id', after);
-    const { data, error } = await query;
+    const { data, count, error } = await query;
     checkAccount(userId);
     if (error) throw error;
-    if (!Array.isArray(data)) throw new Error('Cloud sync returned an incomplete project list. Your local items are safe; try Sync again.');
+    total ??= count;
+    if (!Array.isArray(data) || !Number.isSafeInteger(count) || count < data.length || (count > 0 && !data.length) ||
+        rows.length + count !== total) throw new Error('Cloud sync returned an incomplete project list. Your local items are safe. Try Sync again.');
     // Never interpret an incomplete or repeating page as remote deletions.
     for (const row of data) {
       if (typeof row?.id !== 'string' || (after !== null && row.id <= after)) {
-        throw new Error('Cloud sync returned an invalid project list. Your local items are safe; try Sync again.');
+        throw new Error('Cloud sync returned an invalid project list. Your local items are safe. Try Sync again.');
       }
       after = row.id;
     }
     rows.push(...data);
-    if (data.length < 1000) break;
+    if (data.length === count) break;
   }
   return rows;
 }
@@ -181,7 +183,7 @@ async function syncKind({ kind, table, list, prepare }, userId, db, attempt = 1)
     if (!await store.dropSynced(kind, byId.get(id), () => ctx.userId() === userId)) raced = true;
   }
   if (problems.length) throw new Error(problems[0]);
-  if (raced && attempt >= 4) throw new Error('Cloud sync kept changing while saving. Your local edits are safe; try Sync again.');
+  if (raced && attempt >= 4) throw new Error('Cloud sync kept changing while saving. Your local edits are safe. Try Sync again.');
   // Something changed in the cloud while sending: compare again (a few times at most).
   const more = raced && attempt < 4 ? await syncKind({ kind, table, list, prepare }, userId, db, attempt + 1) : false;
   return more || plan.pull.length + plan.dropLocal.length + plan.conflict.length > 0;

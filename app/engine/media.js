@@ -1,5 +1,5 @@
 // Reading the source video in the browser with WebCodecs (Mediabunny): probe, frames, gray grids for cut detection, audio
-// for Relio AI and audio levels. The browser counterpart of Shared/Prism.Core/Media.cs; the video never leaves the computer.
+// for Relio AI and audio levels. Source video uploads are handled separately by cloudvideo.js.
 import { ShortMakerError, GeminiError } from './gemini.js';
 
 /** Mediabunny (about 690 KB) loads on first use, so the page and the editor open without waiting for it. */

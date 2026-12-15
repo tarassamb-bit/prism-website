@@ -238,7 +238,7 @@ test('caption regeneration saves to the original Short after selection changes',
 test('an account change stops work and clears the previous account editor without deleting saved projects', () => {
   const task = { controller: new AbortController() };
   let disposed = 0;
-  const state = { session: { user: { id: 'first' } }, task, project: { id: 'private' }, sources: new Map([['video', { input: { dispose() { disposed++; } } }]]), previewToken: 0 };
+  const state = { session: { user: { id: 'first' } }, plan: { tier: 'free' }, live: { channels: 1 }, retentionTier: 'free', task, project: { id: 'private' }, sources: new Map([['video', { input: { dispose() { disposed++; } } }]]), previewToken: 0 };
   const context = vm.createContext({
     state, userId: () => state.session?.user?.id ?? null, uploadController: null, $: () => ({ replaceChildren() {} }),
     endTask: () => { state.task = null; }, closeGames() {}, closeDialog() {}, unmountPlayer() {}, renderUsage() {},
@@ -248,6 +248,9 @@ test('an account change stops work and clears the previous account editor withou
   assert.equal(task.controller.signal.aborted, true);
   assert.equal(state.project, null);
   assert.equal(state.sources.size, 0);
+  assert.equal(state.plan, null);
+  assert.equal(state.live, null);
+  assert.equal(state.retentionTier, null);
   assert.equal(disposed, 1);
   assert.equal(context.setSession({ user: { id: 'second' } }), false, 'Token refresh must not clear the editor');
 });
@@ -299,6 +302,28 @@ test('account deletion stops when the plan cannot be cancelled, so WayForPay nev
   assert.equal(videos, 0);
   assert.equal(rpcCalls, 0);
   assert.match(notes.at(-1), /plan couldn't be cancelled/);
+});
+
+test('private WebKit keeps a local video for the tab without concealing other storage errors', async () => {
+  const file = new Blob(['video']);
+  const store = read('UI/app/store.js');
+  const context = vm.createContext({ run: async () => { throw new Error(context.problem); } });
+  vm.runInContext(store.slice(store.indexOf('const memoryFiles =')).replace(/^export /gm, '') +
+    '\nthis.isTemporary = isTemporary; this.loadFile = loadFile;', context);
+  for (const problem of ['Error preparing Blob/File data to be stored in object store',
+    'Failed to store record in an IDBObjectStore: BlobURLs are not yet supported.']) {
+    context.problem = problem;
+    await context.saveFile('source', file);
+    assert.ok(context.isTemporary('source'));
+    assert.equal(await context.loadFile('source'), file);
+    context.run = async () => {};
+    await context.deleteFile('source');
+    assert.equal(context.isTemporary('source'), false);
+    context.run = async () => { throw new Error(context.problem); };
+  }
+  context.problem = 'Quota exceeded';
+  await assert.rejects(context.saveFile('source', file), /Quota exceeded/);
+  assert.equal(context.isTemporary('source'), false);
 });
 
 test('an import completing after an account switch cannot render the old create flow', async () => {

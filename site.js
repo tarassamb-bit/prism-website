@@ -5,10 +5,6 @@
   const legacyPages = {
     '#signin': 'login.html',
     '#account': 'login.html',
-    '#download': 'download.html',
-    '#macos': 'download.html#macos',
-    '#windows': 'download.html#windows',
-    '#linux': 'download.html#linux',
     '#workspace': 'features.html#workspace',
     '#how-it-works': 'how-it-works.html',
     '#faq': 'faq.html'

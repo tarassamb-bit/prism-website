@@ -719,3 +719,17 @@ body:not(.page-index) .page-next { background:color-mix(in srgb,var(--sky) 11%,v
 }
 /* Legal pages carry both languages; <html lang> from i18n.js shows one. */
 html[lang=uk] [data-lang=en], html:not([lang=uk]) [data-lang=uk] { display: none !important; }
+
+/* Continue on a computer from a phone, including from the sample editor. */
+#handoff { border: 1px solid var(--border); border-radius: 18px; background: var(--surface1); color: var(--text); width: min(440px,94vw); padding: 26px; }
+#handoff::backdrop { background: #06121bbd; }
+#handoff h2 { font-size: 30px; margin: 12px 24px 18px 0; }
+#close-handoff { font-size: 25px; position: absolute; right: 10px; top: 8px; border: none; background: none; width: 40px; }
+#handoff label, #handoff input, #handoff .button { display: block; width: 100%; }
+#handoff label, #handoff .button { margin-top: 18px; }
+#handoff input { padding: 12px; background: var(--surface0); border: 1px solid var(--border); color: inherit; font-size: 16px; border-radius: 8px; }
+#handoff .terms { color: var(--text2); font-size: 11px; margin-top: 12px; }
+#handoff-error { color: var(--coral); }
+#handoff .terms a { text-decoration: underline; text-underline-offset: 3px; }
+#handoff [hidden] { display: none; }
+#handoff-again { margin-top: 16px; }

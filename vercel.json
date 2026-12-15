@@ -13,7 +13,9 @@
       "source": "/account",
       "destination": "/login",
       "permanent": true
-    }
+    },
+    { "source": "/download", "destination": "/", "permanent": true },
+    { "source": "/welcome", "destination": "/", "permanent": true }
   ],
   "rewrites": [
     {

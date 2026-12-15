@@ -164,3 +164,31 @@
   .shell .editor .stage { grid-row:1; grid-column:1; }
   .shell .editor .inspector { grid-row:1; grid-column:2; }
 }
+
+/* The selection changes the available clips. Usage still belongs to the source file. */
+.analysis-summary {
+  display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:16px; text-align:left;
+  background:var(--surface1); border:1px solid var(--border); border-radius:16px;
+}
+.analysis-summary img { width:92px; aspect-ratio:16/9; object-fit:cover; border-radius:9px; }
+.analysis-file,.analysis-quote { display:grid; gap:5px; flex:1 1 190px; min-width:0; overflow-wrap:anywhere; }
+.analysis-quote { flex-basis:240px; padding-inline-start:16px; border-inline-start:1px solid var(--border); }
+.analysis-quote strong { color:var(--accent); }
+.analysis-quote .link { justify-self:start; }
+.create .auto-create { margin:10px auto 4px; padding:14px 28px; font-size:16px; }
+#expiry-warning { overflow-wrap:anywhere; }
+.progress:not(.analysis-progress) h2 { display:none; }
+.progress.analysis-progress {
+  top:50%; left:50%; right:auto; bottom:auto; transform:translate(-50%, -50%);
+  max-width:calc(100vw - 32px); text-align:center;
+}
+.analysis-progress .progress-card { width:min(460px, calc(100vw - 40px)); padding:clamp(20px,4vw,36px); gap:16px; box-shadow:none; }
+.analysis-progress .bar { height:9px; }
+.analysis-progress strong { font-weight:500; overflow-wrap:anywhere; }
+@media(min-width:1120px) { .progress.analysis-progress { left:calc(50% + 106px); } }
+@media(max-width:740px) {
+  .analysis-quote { flex-basis:100%; padding:12px 0 0; border:0; border-top:1px solid var(--border); }
+  .analysis-summary img { width:68px; }
+  .create .create-actions { flex-wrap:wrap; }
+  .create .create-dots { display:none; }
+}

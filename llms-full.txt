@@ -1,390 +1,271 @@
-# Relio Clips — full text of relioclips.com
+# Relio Clips
 
-> Every main page of relioclips.com as plain text. Summary and links: https://relioclips.com/llms.txt
-
-Relio runs in your browser and has desktop apps. Free and paid plans have monthly AI usage limits. Windows and Linux use your own Gemini API key.
+> Product guide and public page text for https://relioclips.com/. The complete index is at https://relioclips.com/llms.txt.
 
 ---
 
-URL: https://relioclips.com/
-Title: Relio — Long video. Short-form magic.
+https://relioclips.com/
 
-A fresh perspective on short-form BETA
+# Turn videos into Shorts.
 
-# Long video. Short-form magic.
+Relio’s AI finds highlights in long videos, keeps the action in frame, and adds captions.
 
-Your next great Short is already in your video. Relio finds the moments, frames the story, and adds the captions. You make the final cut.
+Start free with 20 video minutes a month. No card is required.
 
-Try it free · See how it works
+## Live streams
 
-Free beta · Runs in your browser, nothing to install · Mac app also available
+Paste a Twitch or Kick channel link. Relio looks for reactions and bursts of chat and clips the highlights. Free includes one hour of live recording per month.
 
-THE GOOD PART STARTS HERE 01 / RELIO EDITOR
+## Make the cut yours.
 
-YOUR NEXT CREATIVE SHORTCUTONE IN. MANY OUT.
+Drag the frame to take over the crop. Type a caption and pick a style to see it on the clip.
 
-Real app. Illustrated demo footage.1080 × 1920 / MP4 / Made to share
+## More time to clip from €9/month
 
-AI finds it. You make it yours.9:16 · MP4
+Get 150 video minutes, 25 live hours, and exports without a watermark.
 
-01 / THE TOOLKIT
-### A little AI. A lot of control.
-
-Explore clip selection, framing, and captions.
-
-02 / THE BETA
-### Try it free.
-
-Relio runs in your browser. The Free plan includes 20 video minutes each month, with 720p watermarked exports.
-
-03 / THE DETAILS
-### A few good questions.
-
-Get answers before you make your first Short.
+Demo footage by Allan Mas / Pexels · Sample footage credits
 
 ---
 
-URL: https://relioclips.com/features
-Title: Features — Relio
+https://relioclips.com/sample
 
-THE CREATIVE TOOLKIT
+# Sample editor
 
-# A little AI. A lot of you.
-Find the moments worth sharing. Make every frame and every word feel like yours.
+Choose a prepared example and see the original recording alongside the vertical Short. Change the framing, edit timed captions and adjust the trim points. Reset restores the example. Edits stay in the current tab. The samples need no account or AI minutes.
 
-Find your moments01
-Frame the story02
-Make every word count03
+- Podcast from Daily Tech News Show, CC BY 4.0
+- Gaming from Sarah Northway, CC BY-SA 3.0
+- Ukrainian explainer from Wikimedia Ukraine, CC BY-SA 4.0, with music by Twin Musicom, CC BY 4.0
 
-THE STORY COMES FIRST
-#### More than a clip. A complete thought.
-Relio looks for a hook, context, and a payoff, and tries to keep cuts on whole sentences. Review and refine each suggestion.
+Exports use the formats supported by the browser. Keep the credits and license with the clip when sharing. Full sources, edits and license links are available at https://relioclips.com/assets/samples/credits.txt.
 
+---
+
+https://relioclips.com/features
+
+# Frame it. Style it.
+
+Watch the vertical crop follow the skater, or drag it yourself. Try your own words on the clip.
+
+## Inside the editor.
+
+### Find the good parts.
+
+Choose a stretch of footage. Relio suggests clips with a clear start and ending, keeping sentences together where possible.
 - Moments from across your selected range
-
 - Review and refine every suggested Short
-Find your next Short
-Your footage. Your brief. Your call.
 
-### Your taste. The final cut.
-See the workflow
+### Keep the action in frame.
 
-#### Review every Short
-Check framing and captions before exporting.
+Follow the subject with Fill, keep the full picture with Fit, or stack two views with Split. Fine-tune the crop in the editor.
 
-#### Ask for an edit
-In the Mac app, use editor chat to request changes in plain language, such as muting the audio.
+### Style your captions.
 
-#### Keep your originals
+Choose from seven caption styles and adjust the size and position. Word highlighting is available with verified timing.
+
+## Before you export.
+
+### Review every Short
+
+Check the framing and edit captions before exporting.
+
+### Choose the sound
+
+Keep the original audio or mute a Short before you export it.
+
+### Keep your originals
+
 Source files are copied, never modified. New batches append, and each batch can be undone.
 
-#### Ready to share
+### Ready to share
+
 Export vertical MP4s, then upload them to your favorite platforms.
 
-ONE IN. MANY OUT.
-
-### Give your footage a new perspective.
-
-Get Relio
+Footage by Marcus Cardoso & Allan Mas / Pexels
 
 ---
 
-URL: https://relioclips.com/how-it-works
-Title: How it works — Relio
+https://relioclips.com/how-it-works
 
-FROM THE FULL STORY TO THE GOOD PART
+# One video. Three steps.
 
-# Less busywork. More “that’s the one.”
-From a long recording to a Short worth sharing.
-Three steps. Your creative control all the way.
+1. Choose a recording and click Make Shorts with Auto, or customize the range and captions first.
+2. Review the moments Relio finds and choose the ones you want to share.
+3. Adjust the crop and captions, then export a vertical MP4.
 
-01BRING THE STORY
-.MOV
-The long takeOne video. Plenty of potential.
-+
+## Before your first Short
 
-#### Drop in your video.
-A podcast, a lecture, your latest stream. Choose your source and tell Relio what you’re looking for.
-
-02FIND THE GOOD PART
-
-00:00 THE MOMENTS THAT MATTER 42:18
-
-#### Let the moments find you.
-AI finds standalone stories, then Relio cuts, reframes, and captions them for the small screen.
-
-03MAKE IT YOURS
-Ready for the spotlight.1080 × 1920 · MP4
-
-#### Your taste. The final cut.
-Fine-tune the framing and captions. Export your favorites as vertical MP4s, ready to share.
-
-### Before your first Short
-You’ll need a video and an internet connection. On Mac, sign in to your Relio account; on Windows and Linux, supply your own Gemini API key. Your source files and rendered videos stay on your computer. Audio, transcripts and sampled frames are sent for AI processing. See how your data is used
-
-YOUR NEXT CREATIVE SHORTCUT
-
-### One download. Plenty of potential.
-
-Choose your platform
+Try the sample editor without signing up. For your own footage, sign in on a computer with an internet connection. Relio saves projects and source videos to your account and sends audio, transcripts and selected frames for AI processing. Your browser renders the final MP4. See how your data is used
 
 ---
 
-URL: https://relioclips.com/app
-Title: Web app — Relio
+https://relioclips.com/app
 
-# Make Shorts in your browser.
-Relio runs in the browser: choose a video, let Relio AI suggest Shorts, edit captions and framing, and export MP4s. Nothing to install. Projects and videos are saved to your account and open on any device you sign in on.
+# Relio in the browser
 
-**How does access work?**
-Sign up at https://relioclips.com/signup. The Free plan includes 20 video minutes each month, and 720p watermarked exports. Paid plans offer more minutes and watermark-free exports. See https://relioclips.com/pricing for details.
+Sign in on a computer. On a phone you can request a sign-in link for the selected workflow and open it on a computer.
 
-**Which browsers work?**
-Current Chrome, Edge, Safari and Firefox on a computer.
+- For recorded videos open https://relioclips.com/app/create and choose a file from 3 minutes to 10 hours long.
+- For a live channel open https://relioclips.com/app/live/new and choose Twitch or Kick.
 
-**Which languages do captions support?**
+After choosing a recording you can see the clip target, minute cost and remaining balance. Auto selects highlights and sets clip lengths and caption styles. Customize settings to choose a range, clip count, length, language, topic, caption style or type of video. The chosen range affects the target number of clips. The analysis cost uses the source video.
+
+Keep the tab open during video analysis. Follow the progress or optionally play a game. Review the results before publishing. Your browser renders the Shorts and downloads them to your computer.
+
+---
+
+https://relioclips.com/pricing
+
+# Pick your plan.
+
+Every plan includes uploaded videos and live streams. Compare monthly limits for each.
+
+### Free
+
+Try both workflows without a card.
+
+€0 / month
+- 20 minutes of video a month
+- 720p editor exports with watermark
+- Live clipping: 1 channel, 1 hour a month
+- Recordings up to 1 hour
+- 3 live Shorts a day
+
+### Paid plans
+
+All paid plans include editor exports up to 4K without a watermark, where supported.
+
+- Tier 1 costs €9 per month for 150 video minutes, 25 live hours, one channel, recordings up to 4 hours and 30 live Shorts per day.
+- Creator costs €25 per month for 450 video minutes, 100 live hours, two simultaneous channels, recordings up to 24 hours and 100 live Shorts per day.
+- Studio costs €99 per month for 2,000 video minutes, 400 live hours, five simultaneous channels, recordings up to 48 hours and 300 live Shorts per day.
+
+Just need a top-up? Add 100 video minutes for €5 or 10 live hours for €3. Packs expire at the end of the calendar month. View packs in Settings
+
+Prices are per month and renew automatically until you cancel in Settings › Plan. You keep the plan until the month you paid for ends. Moving up to a bigger plan is paid in full and starts a new month. Taxes may apply and will be calculated at checkout.
+
+WayForPay accepts Visa, Mastercard, Apple Pay and Google Pay. Your card details go to WayForPay, never to Relio.
+
+Sign in to start free. Check Settings in the app for your AI usage allowance.
+
+## Billing questions
+
+### How does the free plan work?
+
+The Free plan includes 20 video minutes each month and 720p exports with a watermark. Sign in to try it; Settings › Usage shows your remaining minutes.
+
+### How are video minutes counted?
+
+The first analysis counts the full video even if you select a shorter range. On Free, the charge is capped at 20 minutes per video. Analyzing it again costs half the original charge, rounded up. Relio shows the cost before you start. Usage resets on the first of each month.
+
+### Which platforms does Relio run on?
+
+Relio runs in your web browser on a computer. Chrome, Edge or Safari work best.
+
+### Which languages do captions support?
+
 Relio transcribes speech and writes captions in the language spoken in your video. Automatic filler-word cleanup currently works for English only.
 
 ---
 
-URL: https://relioclips.com/download
-Title: Download — Relio
+https://relioclips.com/faq
 
-YOUR NEXT CREATIVE SHORTCUT
+# How can we help?
 
-# Meet your next favorite tool.
-Choose your platform. Find the good part.
-Version 0.1 · Free beta
+## Getting started
 
-RECOMMENDED
+### How do I get started?
 
-#### Made for Mac.
-macOS 14+ · Apple Silicon
-Download for Mac .dmg · Native macOS app
-**Installation notes **
-Open the DMG and drag Relio to Applications. This beta is not notarized. For first-launch help, see the release notes.
+Create a free account, open Relio in your browser, and choose a video. See the three-step workflow for a quick tour.
 
-UNTESTED
+### Do I need a Relio account?
 
-#### Windows, too.
-Windows 10 or 11 · 64-bit
-Download for Windows .exe · ffmpeg included
-**Installation notes **
-Run the setup file to install Relio. Desktop playback and platform services still need testing on Windows. Check the release notes before installing.
+Try the sample editor without signing up. To make Shorts from your own video or a live stream, sign in to Relio in your browser. Create an account.
 
-UNTESTED
+### How much does Relio cost?
 
-#### Hello, Linux.
-x86_64 · GTK 4 required
-Download for Linux .AppImage · ffmpeg included
-**Installation notes **
-In your file manager, allow the AppImage to run as a program, then open it. Desktop playback and platform services still need testing on Linux. Read the release notes.
+The Free plan gets 20 minutes of video a month, and exports 720p with a watermark. Paid plans start at €9 a month for 150 minutes, no watermark and 1080p or 4K exports where supported. The first analysis counts the full video even if you choose a shorter range. On Free, the charge is capped at 20 minutes per video. Another analysis costs half the original charge, rounded up. Check the cost before you start or see Settings › Usage for your remaining minutes. See plans.
 
-On Mac, sign in to use AI processing; beta usage limits apply. Windows and Linux require your own Gemini API key. All versions require an internet connection.
-Verify your download
+## Editing and sharing
 
-A LITTLE HELP GETTING STARTED?
+### Can I change the Shorts Relio picks?
 
-### We’ve got the details.
+Yes. Review and adjust every Short before export. Choose Fill, Fit, or Split framing, edit the words, and try seven caption styles.
 
-Read the FAQs
+### Where can I post my exports?
 
----
+Relio exports vertical MP4 files: 720p on Free, or up to 4K on paid plans when your browser and computer support it. Upload them yourself to YouTube Shorts, Instagram Reels, TikTok, or another platform. Direct publishing isn’t built in.
 
-URL: https://relioclips.com/faq
-Title: Help & FAQs — Relio
+### Is this ready for my daily workflow?
 
-A FEW GOOD QUESTIONS
+Relio runs in your browser. Review every clip before posting and expect rough edges. Read the current limits.
 
-# A little clarity. Then, create.
-Everything to know before your first Short.
+## Your files
 
-**How much does Relio cost?**
-The Free plan includes 20 video minutes per month. Paid plans start at €9 per month for 150 video minutes; see https://relioclips.com/pricing for current details and local prices.
+### How long are projects kept?
 
-**What happens to my footage?**
-Your source files, projects, preview, and rendering stay on your computer. Audio chunks, transcripts, sampled frames, and editor chat messages are sent for AI processing. On Mac, they go through Relio’s server and OpenRouter to an AI model; on Windows and Linux, they go to Google Gemini. Relio needs an internet connection; it has no offline AI mode.
+Projects expire after 1 day without changes on Free, 2 days on Tier 1, 5 days on Creator and 7 days on Studio. Editing, analyzing again or exporting resets the timer. Home shows the time left. Daily cleanup removes expired projects and any videos no other project needs.
 
-**Can I change the Shorts Relio picks?**
-Yes. Review and adjust every Short before export. Choose Fill, Fit, or Split framing, edit the words, and try seven caption styles. The Mac app also offers editor chat.
+### What happens to my footage?
 
-**Where can I post my exports?**
-Relio exports vertical MP4 files: 720p on Free, or up to 4K on paid plans when your browser and computer support it. Upload them yourself to your favorite platforms. Direct publishing isn’t built in.
+Relio automatically saves your projects and source videos to your account. Settings › Usage shows which files are still only on this device. Your browser renders the final MP4. Audio, transcripts and sampled frames go to an AI provider for analysis. See Privacy.
 
-**Is this ready for my daily workflow?**
-Relio is an early beta. The Mac pipeline works end to end, but you should review every clip and expect rough edges. Windows and Linux ports are available but still need verification on real devices. Read the current limits.
+## Still need help?
 
-**Do I need a Relio account?**
-On Mac, sign in to the app with your Relio account to use the AI service. Your dashboard also shows your export stats and history. Windows and Linux use your own Gemini API key instead. Create an account.
-
-**How do I get started?**
-Download Relio, sign in on Mac or add your Gemini API key on Windows or Linux, and import a video. See the three-step workflow for a quick tour.
-
-### Something else on your mind?
-Check the project documentation ↗ or share your feedback on GitHub ↗.
+Email us at support@relioclips.com or report a bug.
 
 ---
 
-URL: https://relioclips.com/about
-Title: About — Relio
-
-ABOUT RELIO
+https://relioclips.com/about
 
 # One video in. Many Shorts out.
-Relio is a desktop app that turns long videos into vertical Shorts with captions.
 
-### What Relio does
+Relio turns long videos and live streams into captioned vertical Shorts in your browser.
+
+## What Relio does
+
 Import a podcast, lecture, interview or stream. Relio transcribes it, finds moments that stand on their own, and cuts them into vertical Shorts. It reframes each one for the small screen and adds captions in the language spoken in your video. You review every Short and make the final cut before you export.
 
-### Who it’s for
+## Who it’s for
+
 Creators, podcasters and streamers who want more short-form videos from the long recordings they already make, without spending hours in an editor.
 
-### Where it runs
-Relio is an early beta for macOS 14 or later on Apple Silicon. Windows and Linux ports have not yet been tested on real devices. Your source files and finished videos stay on your machine. See Privacy for what is sent for AI processing.
+## Where it runs
 
-### Beta access
-Sign in to try Relio during the beta. AI usage limits apply; check Settings in the app for your allowance. About beta access.
+Relio runs in your browser on a computer. Projects sync to your account automatically, including source videos when there’s space. Your browser renders finished Shorts and downloads them to your computer. See Privacy for what is sent for AI processing.
 
-### Learn more
-See features, how it works and the FAQs, or download Relio.
+## Plans
+
+Start free with 20 minutes of video a month. Paid plans add more minutes and remove the watermark. Settings › Usage in the app shows what you have left. Open Relio.
+
+## Learn more
+
+See features, how it works and the FAQs.
 
 ---
 
-URL: https://relioclips.com/changelog
-Title: Changelog — Relio
+https://relioclips.com/privacy
 
-RELEASE NOTES
+# Privacy in the browser
+
+The browser stores local copies of projects and video files. Projects and folders sync automatically. When space allows, source videos also upload to the account. Settings › Usage shows which files are still only on this device. The browser renders exports locally.
+
+Analysis uses audio excerpts, transcripts, the optional topic for clip selection and sampled video frames. The sample editor uses prepared media and local edits. Public analytics exclude the words entered in the sample editor. Relio uses Supabase Auth and Resend for sign-in emails.
+
+See the privacy page for complete details about cloud storage, processing, analytics, session recording and account deletion.
+
+---
+
+https://relioclips.com/terms
+
+# Terms of Service and public offer
+
+The published terms cover plans and prices, payments, delivery, refunds, rights to content, account use and contact information. Refer to the current terms on the linked page.
+
+---
+
+https://relioclips.com/changelog
 
 # Changelog
-What's new in Relio Clips, newest first.
 
-### 0.1
-2026-11-06 · CURRENT
-
-Relio Clips now runs in your browser at relioclips.com. Nothing to install.
-
-#### New
-
-- A new name: Prism is now Relio Clips, at relioclips.com.
-- Make Shorts in the browser: upload a video, pick settings and captions, review the picks, and export MP4s.
-- Your projects and videos follow your account to any computer (kept until a project goes untouched for its plan's days).
-- Choose the language of the video, or leave it on Auto. Relio keeps one language for the whole video, sung lyrics included.
-- How many Shorts and how long each one is start at Auto.
-- A bigger video player in the editor.
-- New sign-up and sign-in pages, with password reset.
-
-#### Improved
-
-- Relio AI no longer stops at busy times: it retries quietly and switches to a backup model when needed.
-- Every Short that's ready is saved. If some couldn't be made, Relio says how many and offers Retry.
-- Titles use words actually spoken in the clip.
-- Vertical videos keep their whole frame.
-- Settings › Usage shows which videos are only on this device, and why.
-- Clearer error messages, without technical codes.
-
-#### Fixed
-
-- Pages taller than the window now scroll.
-- Captions no longer leave gaps between phrases.
-- Exporting works in Safari.
-
-### 0.0.1
-2026-10-26 · BETA
-
-The first public beta, as desktop apps.
-
-#### New
-
-- Installers for macOS, Windows and Linux.
-- A guided tutorial for your first video, with an optional editor tour. Replay it from Settings › Account.
-- Sign in with a Relio account.
-
-#### Fixed
-
-- Email confirmation links open the Relio website.
-- AI timeouts show an error instead of silently losing Shorts.
-- Crops stay inside the frame for every video size.
-
-### Early build
-2026-10-18 – 10-20
-
-- The first Relio editor for Mac: long video in, vertical Shorts out.
-- AI picks the moments and frames the speaker.
-- Caption styles and a timeline editor.
-
----
-
-URL: https://relioclips.com/privacy
-Title: Privacy — Relio
-
-PRIVACY
-
-# Your footage stays yours.
-Plain-language summary of where your data goes. Last updated 2026-10-27.
-
-### On your computer
-
-- Your source video files. Relio copies them into a project and never changes the originals.
-
-- Projects, previews and rendered MP4s.
-
-### Sent for AI processing
-Relio has no offline mode. On Mac, requests go through Relio’s server (Supabase) to OpenRouter; in the web app, through Relio’s server on Vercel and an AI model provider. Windows and Linux send requests directly to Google’s Gemini API using your own API key. The relevant providers’ terms apply to this data:
-
-- Audio chunks of the part of the video you selected.
-
-- Transcripts.
-
-- Sampled frames for clip selection and subject tracking. Web final ranking may also send up to 12 stills from clips with little speech.
-
-- Editor chat messages, with recent conversation and a short edit summary.
-Temporary audio files are deleted after each request. The Mac server logs may include portions of model responses for diagnostics. See OpenRouter’s Privacy Policy and Terms, and Google’s Privacy Policy and Gemini API terms.
-
-### Your Relio account
-Your Relio account is stored with our database provider, Supabase. The account stores:
-
-- Your email address and password. The password is stored hashed by Supabase Auth.
-
-- WayForPay order numbers, plan status and next billing date, if associated with your account.
-
-- One record per finished export from the Mac app: the date, number of Shorts, total length in seconds and export quality.
-
-- One record per video you make Shorts from: a fingerprint of the file’s name and length (not the video), the day and its length in minutes.
-
-- The total cost of your AI requests and any promo codes you redeemed, to enforce your allowance.
-No video, audio, transcripts or titles are stored in your account. Database rules let each user read only their own records. Deleting your account deletes its export records.
-
-### Questions or deletion requests
-Open an issue on GitHub to ask a question or to have your account deleted.
-
-This page describes how the software works. It is not legal advice.
-
----
-
-URL: https://relioclips.com/terms
-Title: Terms — Relio
-
-TERMS
-
-# Terms of use
-The short version: Relio is beta software, provided as is. Last updated 2026-10-27.
-
-### The software
-Relio is provided “as is”, without warranty of any kind.
-
-### Beta status
-Relio is early beta software. Review every Short before you publish it, and keep your own backups. The Windows and Linux versions have not been tested on real devices yet.
-
-### Your content
-You keep all rights to your videos and exports. You are responsible for having the rights to the footage you process and the Shorts you publish.
-
-### AI processing
-On Mac, Relio sends audio, transcripts and sampled frames through its server to OpenRouter, which passes them to an AI model provider. Windows and Linux send requests to Google’s Gemini API using your own API key. The relevant providers’ terms apply.
-
-### Your account
-Keep your password safe and don’t use the account to break the service or access other people’s data. Accounts may be removed if they are abused. See the Privacy page for what the account stores.
-
-### Changes
-These terms may change as Relio grows. The date at the top shows the latest version.
-
-This is a plain-language draft, not legal advice.
+The release history includes earlier desktop releases. The current workflow starts in your browser at https://relioclips.com/app.

@@ -10,6 +10,8 @@ import { stylePreview } from './engine/captions.js';
 import { mountPlayer, unmountPlayer } from './player.js';
 import * as store from './store.js';
 import { hintFor, TOUR_STEPS } from './tour.js';
+import { autoSettings, clipRange, quoteAnalysis, minuteLabel } from './create.js';
+import { deadline, remainingText } from './retention.js';
 import { addSample, estimateLeft } from './eta.js';
 import { configureSync, requestSync, syncStatus, onSyncStatus } from './sync.js';
 import { uploadVideo, downloadVideo, removeVideos, removeAllVideos, cloudUsage, CloudVideoError } from './cloudvideo.js';
@@ -81,6 +83,10 @@ async function refreshUsage() {
   const limits = !plan.error && plan.data?.[0] ? plan.data[0] : null;
   const known = limits ?? (sub ? { name: sub.tier.name, tier: 'paid' } : !subs.error ? { name: 'Free', tier: 'free' } : null);
   state.plan = known && { ...known, sub, features: (known.tier === 'free' ? window.PRISM_FREE : tiers.find((t) => t.name === known.name))?.features ?? [] };
+  // An active, unmapped price can look like Free to the limits RPC. Cleanup protects those accounts.
+  const active = !subs.error && subs.data?.length;
+  state.retentionTier = active && limits?.tier === 'free' ? null : limits?.tier ?? sub?.tier.id ?? null;
+  updateExpiry();
   state.live = !live.error && live.data?.[0] ? live.data[0] : null;
   renderUsage();
 }
@@ -97,6 +103,19 @@ function renderUsage() {
 
 /** A custom analytics event (see /analytics.js). Only counts and buckets go in `data`, never titles or anything a person wrote. */
 const track = (name, data) => window.prismTrack?.(name, data);
+// Capture the intent before routing replaces /create with /create/choose-video.
+const handoffPath = new URLSearchParams(location.search).get('from') === 'phone' ? location.pathname.replace(/\/$/, '') : null;
+let handoffPending = handoffPath === '/app/live/new' ? 'live' : ['/app/create', '/app'].includes(handoffPath) ? 'video' : null;
+function recordHandoff() {
+  if (!state.session || !handoffPending) return;
+  const workflow = handoffPending;
+  handoffPending = null;
+  const url = new URL(location.href);
+  if (handoffPath === '/app' && /^\/app\/?$/.test(url.pathname)) url.pathname = '/app/create';
+  url.searchParams.delete('from');
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  if (!matchMedia('(pointer: coarse) and (max-width: 820px)').matches) track('handoff_arrived', { workflow });
+}
 const lengthBucket = (minutes) => minutes < 10 ? '<10 min' : minutes < 30 ? '10–30 min' : minutes < 60 ? '30–60 min' : '60+ min';
 
 const slug = (name) => name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'untitled';
@@ -123,7 +142,7 @@ async function route() {
     if (first === 'create') {
       const step = Math.max(1, CREATE_STEPS.indexOf(second) + 1);
       // With a video already chosen the steps can be walked with Back and Forward; otherwise start at the first.
-      if (state.create?.project) { state.create.step = step; setScreen('create'); renderCreate(); }
+      if (state.create?.project) { state.create.step = step; if (step > 2) state.create.custom = true; setScreen('create'); renderCreate(); }
       else startCreate();
     } else if (first === 'settings') await showSettings(second);
     else if (first === 'live') showLive(second === 'new' ? null : second === 'kick' && third ? `kick/${third}` : second);
@@ -213,6 +232,9 @@ function setSession(session) {
   state.projects = [];
   state.folders = [];
   state.usage = null;
+  state.plan = null;
+  state.live = null;
+  state.retentionTier = null;
   for (const source of state.sources.values()) source.input.dispose();
   state.sources.clear();
   $('#app')?.replaceChildren();
@@ -232,7 +254,7 @@ async function boot() {
     // Something arrived from another device: Home shows it at once.
     onUpdated: () => { if (state.screen === 'home') showHome(state.homeView); },
     // With the projects in step, deleted projects' videos are removed from storage and new videos go up.
-    afterSync: () => { removePendingVideos(); uploadPending(); expireUntouched(); },
+    afterSync: () => { removePendingVideos(); uploadPending(); },
   });
   applyTheme(savedTheme());
   if (!db()) {
@@ -306,15 +328,16 @@ function renderGate(message = '') {
   const open = !state.session;
   $('.shell').inert = open;
   gate.hidden = !open;
-  if (!open) { gate.innerHTML = ''; return; }
+  if (!open) { gate.innerHTML = ''; recordHandoff(); return; }
   if (gate.querySelector('.auth') && !message) return;
   gate.innerHTML = '';
   const screen = window.prismAuth.mount(gate, {
-    db: db(), mode: new URLSearchParams(location.search).get('mode') === 'signup' ? 'signup' : 'signin', redirectTo: location.origin + '/app/',
+    db: db(), mode: new URLSearchParams(location.search).get('mode') === 'signup' ? 'signup' : 'signin',
+    redirectTo: location.origin + (handoffPending === 'live' ? '/app/live/new' : handoffPending === 'video' ? '/app/create' : '/app/'),
     onSignedIn: async () => {
       state.session = (await db().auth.getSession()).data.session;
       // Signing out happens in Settings, so the address still says /app/settings: start at Home instead. Shared project/folder links are kept.
-      if (!/^\/app\/(project|folder|live)\//.test(location.pathname)) { history.replaceState(null, '', '/app/'); await route(); }
+      if (!/^\/app\/(project|folder|live|create)(?:\/|$)/.test(location.pathname)) { history.replaceState(null, '', '/app/'); await route(); }
       renderGate();
       refreshUsage();
     },
@@ -328,40 +351,47 @@ function renderGate(message = '') {
 const dateText = (iso) => {
   const d = new Date(iso);
   const uk = document.documentElement.lang === 'uk';
+  if (!Number.isFinite(d.getTime())) return uk ? 'Дату не вказано' : 'Date unavailable';
   return `${d.toLocaleDateString(uk ? 'uk' : 'en-GB', { day: 'numeric', month: 'short' })} ${uk ? 'о' : 'at'} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const folderIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
 
-/** `view` is null for Home, or { folderId } inside a folder. */
-// A project nobody edited for its plan's days is deleted with its video and Shorts, here and in the cloud. Editing restarts the clock.
-// Keep in step with KEEP_DAYS in api/cleanup.js. Until the plan is known, the longest applies, so nothing goes early.
-const KEEP_DAYS = { free: 1, tier1: 2, creator: 5, studio: 7 };
-const KEEP_BY_NAME = { 'Tier 1': 2, Creator: 5, Studio: 7 }; // when only the subscription's plan name is known
-const keepDays = () => (PLANS_ON && (KEEP_DAYS[state.plan?.tier] ?? KEEP_BY_NAME[state.plan?.name])) || 7;
-
-/** Whole days before an untouched project is deleted: the plan's days right after an edit, 1 on its last day. */
-function daysLeft(project) {
-  const edited = Date.parse(project.updated ?? project.created);
-  return Number.isFinite(edited) ? Math.max(1, keepDays() - Math.floor((Date.now() - edited) / 86_400_000)) : keepDays();
-}
-
-/** Runs after each sync, so an edit made on another device arrives before anything is judged untouched. */
-async function expireUntouched() {
-  const cutoff = Date.now() - keepDays() * 86_400_000;
-  let removed = 0;
-  for (const project of (await store.listProjects()).filter(isMine)) {
-    // An unreadable date never counts as old, and the open project is never removed under the person.
-    if (project.id === state.project?.id || !(Date.parse(project.updated ?? project.created) < cutoff)) continue;
-    await store.deleteProject(project);
-    removed++;
+// Update the cards without replacing focused controls. The exact local deadline stays visible even on the last day.
+function updateExpiry() {
+  const warning = $('#expiry-warning');
+  if (state.screen !== 'home' || !warning) return;
+  const now = Date.now(), uk = LOCALE === 'uk';
+  const upcoming = state.projects.filter(p => !p.trashed).map(p => ({ p, at: deadline(p, state.retentionTier) }))
+    .filter(({ at }) => at !== null && at <= now + 2 * 86_400_000).sort((a, b) => a.at - b.at);
+  const byId = new Map(upcoming.map(({ p, at }) => [p.id, at]));
+  const label = (at) => remainingText(at, now, uk) + (at > now ? ' · ' : uk ? ' з ' : ' since ') + dateText(at);
+  for (const el of document.querySelectorAll('[data-expiry]')) {
+    const at = byId.get(el.dataset.expiry);
+    el.hidden = at === undefined;
+    if (at !== undefined) {
+      el.dateTime = new Date(at).toISOString();
+      const text = label(at);
+      if (el.textContent !== text) el.textContent = text;
+    }
   }
-  if (!removed) return;
-  requestSync(0);
-  if (state.screen === 'home') showHome(state.homeView);
+  warning.hidden = !upcoming.length;
+  if (!upcoming.length) return;
+  const { p, at } = upcoming[0];
+  const lead = uk ? `«${p.title}»` : `“${p.title}”`;
+  const pending = upcoming.slice(1).filter(item => item.at <= now).length;
+  const soon = upcoming.length - pending - 1;
+  const more = [
+    pending && (uk ? `Інші проєкти в черзі на видалення — ${pending}.` : `${pending} more pending deletion.`),
+    soon && (uk ? `Упродовж 48 годин спливе строк зберігання ще ${soon}.` : `${soon} more expiring within 48 hours.`),
+  ].filter(Boolean);
+  const action = uk ? 'Змонтуйте або експортуйте кліпи, щоб поновити строк зберігання.' : 'Edit or export your Shorts to restart the timer.';
+  const text = [`${lead} · ${label(at)}.`, ...more, action].join(' ');
+  if (warning.textContent !== text) warning.textContent = text;
 }
+setInterval(() => { if (!document.hidden) updateExpiry(); }, 15_000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updateExpiry(); });
 
-/** Once per account: the delete rule, before it can surprise anyone. */
 // First sign-in: a welcome, then a guided tour through the first project. Hints point at the real buttons, one at a time,
 // and follow the person's own steps: Start creating, the video, the settings, the wait, the first Shorts and Export. The
 // early hints come from where the person is; only the last ones need a saved stage ('on' -> 'edit' -> 'export' -> 'done').
@@ -373,7 +403,7 @@ function setTourStage(stage) { try { localStorage.setItem(tourKey(), stage); } c
 function currentHint() {
   const hint = hintFor({ stage: tourStage(), dialog: Boolean(state.dialog), screen: state.screen, running: Boolean(state.task?.project),
     // An error on the create screen must stay readable: no bubble over it.
-    createStep: state.create?.error ? null : state.create?.step ?? null, shorts: state.project?.segments.length ?? 0,
+    custom: state.create?.custom, createStep: state.create?.error ? null : state.create?.step ?? null, shorts: state.project?.segments.length ?? 0,
     made: (state.projects ?? []).some((p) => !p.trashed && p.segments.length > 0) });
   if (hint?.then) hint.next = hint.then === 'finish' ? finishTour : () => setTourStage(hint.then);
   if (hint?.back) hint.previous = () => setTourStage(hint.back);
@@ -456,10 +486,10 @@ function firstRunNotice() {
   if (!seen(retentionKey())) showRetention();
 }
 
-function showRetention(title = `Projects you don’t edit are deleted after ${plural(keepDays(), 'day')}`) {
+function showRetention(title = 'How long your projects are saved') {
   try { localStorage.setItem(retentionKey(), '1'); } catch { /* storage blocked: shown again next time */ }
   openDialog(`<div class="stack"><h2>${title}</h2>
-    <p>If you don’t change a project for ${plural(keepDays(), 'day')}, Relio deletes it: the video, its Shorts and everything else in it, on this device and in the cloud. Any edit, re-analysis or export, like moving a clip on the timeline, starts the time again. You’ll see a warning on Home 2 days before.</p>
+    <p>Inactive projects expire after 1 day on Free, 2 days on Tier 1, 5 days on Creator and 7 days on Studio. Daily cleanup deletes expired projects and their videos from your account and synced devices. Edit, re-analyze or export to restart the timer. Home shows the deadline.</p>
     <p class="muted small">Export the Shorts you want to keep. Exported files on your computer are never touched.</p>
     <div class="row end"><button class="button primary" data-action="close">Got it</button></div></div>`);
 }
@@ -476,11 +506,10 @@ async function showHome(view = null) {
   const all = everything.filter(isMine), folders = allFolders.filter(isMine);
   state.projects = all;
   state.folders = folders;
-  if (userId() !== account || state.screen !== 'home') return;
   // There is no Trash anymore: projects still in it were meant to go, so they are deleted, here and in the cloud.
   const trashed = all.filter((p) => p.trashed);
   if (trashed.length) {
-    for (const project of trashed) { await store.deleteProject(project); for (const media of project.media) state.sources.delete(media.id); }
+    for (const project of trashed) { await store.deleteProject(project); releaseSources(project); }
     requestSync(0);
   }
   const live = all.filter((p) => !p.trashed);
@@ -494,8 +523,7 @@ async function showHome(view = null) {
     const making = remoteTask(p.id);
     const info = making ? `<span class="making small"><span class="spinner" aria-hidden="true"></span><span>Making Shorts…</span></span>`
       : `<span class="muted small">${plural(p.segments.length, 'Short')} · ${dateText(p.updated ?? p.created)}</span>`;
-    const left = daysLeft(p);
-    const expiry = left <= 2 ? `<span class="missing small">${left <= 1 ? 'Deleted tomorrow' : `Deleted in ${left} days`} unless you edit or export it</span>` : '';
+    const expiry = `<time class="missing small" data-expiry="${esc(p.id)}" translate="no" hidden></time>`;
     const body = `<div class="poster">${poster ? `<img alt="" src="${poster}">` : ''}<span class="badge">${clock(p.media[0]?.duration ?? 0)}</span>${making ? makingOverlay(making) : ''}</div>
           <strong class="p-title">${esc(p.title)}</strong>${info}${expiry}`;
     return `<div class="project-card" draggable="true" data-project="${esc(p.id)}">
@@ -524,10 +552,8 @@ async function showHome(view = null) {
       ${tiles ? `<div class="folders">${tiles}</div>` : ''}
       ${grid(loose) || (live.length === 0 ? '<div class="empty"><strong>No projects yet</strong><span class="muted">Drop a video here or choose Start creating.</span></div>' : '')}`;
   }
-  // Day 5 on: a banner names the projects about to go, so nobody loses one without warning.
-  const soon = all.filter((p) => daysLeft(p) <= 2).sort((a, b) => daysLeft(a) - daysLeft(b));
-  const warning = soon.length ? `<div class="notice" role="status"><strong>${soon.length === 1 ? `“${esc(soon[0].title)}” will be deleted ${daysLeft(soon[0]) <= 1 ? 'tomorrow' : `in ${daysLeft(soon[0])} days`}.` : `${soon.length} projects will be deleted within 2 days.`}</strong> Export your Shorts now, or make any edit to keep a project for another ${plural(keepDays(), 'day')} days.</div>` : '';
-  $('#app').innerHTML = `<section class="dashboard">${warning}${html}</section>`;
+  $('#app').innerHTML = `<section class="dashboard"><div class="notice" id="expiry-warning" translate="no" hidden></div>${html}</section>`;
+  updateExpiry();
   renderUsage();
 }
 
@@ -644,11 +670,18 @@ async function changePassword() {
   note.textContent = error ? `Couldn't send the email: ${error.message}` : `We sent a link to ${email}. Open it to choose a new password.`;
 }
 
+function releaseSources(project) {
+  for (const { id } of project.media) {
+    state.sources.get(id)?.input.dispose();
+    state.sources.delete(id);
+  }
+}
+
 async function deleteProjectNow(id) {
   const project = await store.loadProject(id);
   if (!project || !confirm(`Are you sure you want to delete “${project.title}”? It is deleted for good, including its video in the cloud.`)) return;
   await store.deleteProject(project);
-  for (const media of project.media) state.sources.delete(media.id);
+  releaseSources(project);
   requestSync(0);
   showHome(state.homeView);
 }
@@ -811,17 +844,17 @@ const defaultCustomEnd = (seconds) => { const end = Math.floor(seconds / 60 * 10
 function startCreate({ project = null, media = null, file = null } = {}) {
   setScreen('create');
   state.create = {
-    step: media ? 2 : 1, project, media, count: 0, duration: 0, region: 'entireVideo', customStart: 0, language: 'auto',
-    customEnd: media ? defaultCustomEnd(media.duration) : 0, style: 'auto', videoType: 'auto', busy: false, error: '',
+    step: media ? 2 : 1, project, media, ...autoSettings(), custom: false,
+    customEnd: media ? defaultCustomEnd(media.duration) : 0, busy: false, error: '',
   };
   if (file) chooseVideo(file);
-  else renderCreate();
+  else { renderCreate(); if (media) checkQuote(state.create); }
 }
 
 async function chooseVideo(file) {
-  track('video_selected');
   const c = state.create;
-  if (!c) return;
+  if (!c || c.busy || state.task) return;
+  track('video_selected');
   const account = userId();
   const isCurrent = () => state.create === c && userId() === account;
   c.error = '';
@@ -829,17 +862,22 @@ async function chooseVideo(file) {
   renderCreate();
   try {
     // A video chosen before and never used for Shorts leaves nothing behind.
-    if (c.project && c.project.segments.length === 0) await store.deleteProject(c.project);
+    if (c.project && c.project.segments.length === 0) {
+      await store.deleteProject(c.project);
+      releaseSources(c.project);
+      if (!isCurrent()) return;
+    }
     const project = { id: uuid(), owner: userId(), title: file.name.replace(/\.[^.]+$/, ''), created: new Date().toISOString(), media: [], segments: [], transcripts: {} };
     const media = await importMedia(project, file, isCurrent);
     if (!isCurrent()) return;
     await store.saveProject(project);
-    Object.assign(c, { project, media, customEnd: defaultCustomEnd(media.duration), step: 2 });
+    if (!isCurrent()) return;
+    Object.assign(c, { ...autoSettings(), project, media, customEnd: defaultCustomEnd(media.duration), step: 2, custom: false, quote: null });
   } catch (error) {
     c.error = error.message || 'That file is not a video this browser can read.';
   }
   c.busy = false;
-  if (isCurrent()) renderCreate();
+  if (isCurrent()) { renderCreate(); if (c.media && !c.error) checkQuote(c); }
 }
 
 /** Why the custom range can't be used, or null when it can. */
@@ -849,14 +887,76 @@ function rangeProblem(c) {
   return Number.isFinite(c.customStart) && Number.isFinite(c.customEnd) && c.customStart >= 0 && c.customEnd > c.customStart && c.customEnd <= total ? null : `Choose a range inside the video: from 0 to ${defaultCustomEnd(c.media.duration)} minutes, with the end after the start.`;
 }
 
-/** Warn before setup when the first analysis of this video may exceed the last known allowance. */
-function firstAnalysisNotice(duration, usage) {
-  if (!Number.isFinite(duration) || duration <= 0 || !usage || !Number.isFinite(usage.used) || !Number.isFinite(usage.allowance)) return null;
-  const left = Math.max(0, usage.allowance - usage.used);
-  // On Free a video counts at most the Free allowance (the server caps it the same way).
-  const charge = freePlan() ? Math.min(duration / 60, 20) : duration / 60;
-  if (charge <= left) return null;
-  return `Your last usage check showed about ${Math.floor(left * 100) / 100} min remaining. A first analysis of this ${clock(duration)} video uses ${freePlan() && duration / 60 > 20 ? '20 minutes (the most a video counts on Free)' : 'its full length, even for a shorter range'}. If you have analyzed it before, the charge may differ. Usage is checked again before analysis.`;
+function renderQuote(c) {
+  const host = $('#analysis-quote');
+  if (!host || c !== state.create) return;
+  const q = c.quote;
+  const uk = LOCALE === 'uk';
+  const display = (n) => minuteLabel(n, uk);
+  const blocked = !q || q.cost > q.left;
+  for (const button of document.querySelectorAll('[data-create="make"], [data-create="auto"]')) {
+    button.disabled = blocked || Boolean(rangeProblem(c));
+  }
+  if (!q) {
+    host.innerHTML = c.quoteError
+      ? '<span class="notice">Couldn’t check your minutes.</span> <button class="link" data-create="quote">Try again</button>'
+      : '<span class="muted">Checking your minutes…</span>';
+    return;
+  }
+  const cost = uk ? `Буде використано ${display(q.cost)} · залишилося ${display(q.left)}` : `Uses ${display(q.cost)} · ${display(q.left)} remaining`;
+  const detail = q.runs ? 'Re-analysis uses half the original charge, rounded up.'
+    : !q.cost ? 'This video was already counted. You can resume at no extra cost.'
+    : q.capped ? 'On Free, one video uses at most 20 minutes, even for a shorter range.'
+    : 'Your full video counts, even when you select a shorter range.';
+  host.innerHTML = `<strong translate="no">${cost}</strong><span class="muted small">${detail}</span>
+    ${blocked ? '<span class="notice">Not enough minutes</span> <a class="link" href="/app/settings/plan">See plans or buy minutes</a> <button class="link" data-create="quote">Check again</button>' : ''}`;
+}
+
+async function checkQuote(c) {
+  const media = c.media, account = userId(), attempt = Symbol();
+  c.quoteAttempt = attempt;
+  c.quote = null;
+  c.quoteError = false;
+  renderQuote(c);
+  const current = () => state.create === c && c.media === media && c.quoteAttempt === attempt && userId() === account;
+  try {
+    const key = await serverKey(media);
+    if (!current()) return;
+    const quote = await quoteAnalysis(db(), account, key, media.duration);
+    if (!current()) return;
+    c.quote = quote;
+    if (quote.cost > quote.left && c.blockedKey !== key) track('limit_reached');
+    c.blockedKey = quote.cost > quote.left ? key : null;
+  } catch {
+    if (!current()) return;
+    c.quoteError = true;
+  }
+  renderQuote(c);
+}
+
+// Keep the active number field in place while typing, including incomplete decimals.
+function updateRange(c) {
+  const problem = rangeProblem(c);
+  const range = problem ? null : clipRange(c);
+  const field = $('#short-count'), message = $('#range-summary');
+  if (range) c.count = range.count;
+  if (field) {
+    field.disabled = !range;
+    if (range && field.options.length !== range.max + 1) {
+      field.replaceChildren(new Option('Auto', '0'));
+      for (let n = 1; n <= range.max; n++) field.add(new Option(plural(n, 'Short'), String(n)));
+    }
+    field.value = String(c.count);
+  }
+  if (message) {
+    message.classList.toggle('error', Boolean(problem));
+    message.textContent = problem || (LOCALE === 'uk'
+      ? `${clock(range.start)} – ${clock(range.end)} · до ${range.target} Shorts`
+      : `${clock(range.start)} – ${clock(range.end)} · up to ${plural(range.target, 'Short')}`);
+  }
+  const next = $('[data-create="next"]');
+  if (next) next.disabled = Boolean(problem);
+  renderQuote(c);
 }
 
 function renderCreate() {
@@ -867,38 +967,47 @@ function renderCreate() {
   // Every step ends in the same bar, pinned to the bottom of the window: Back on the left, the next step on the right, never scrolled away.
   const actions = (left, right) => `<div class="create-actions">${left}<span class="create-dots" aria-hidden="true">${CREATE_STEPS.map((_, i) => `<i class="${i < c.step ? 'on' : ''}"></i>`).join('')}</span>${right}</div>`;
   const prev = '<button class="button ghost" data-create="prev">← Back</button>';
+  const summary = `<div class="analysis-summary">
+      ${c.media?.thumbnail ? `<img alt="" src="${esc(c.media.thumbnail)}">` : ''}
+      <div class="analysis-file"><strong translate="no">${esc(c.media?.name)}</strong>
+        <span class="small muted" id="range-summary" aria-live="polite"></span></div>
+      <div class="analysis-quote" id="analysis-quote" role="status"></div>
+    </div>${c.media && store.isTemporary(c.media.id)
+      ? '<p class="notice small">Keep this tab open. Your browser will discard its local copy of this video when the tab closes.</p>' : ''}`;
   let html;
   if (c.step === 1) {
-    html = `${eyebrow(1, 'Choose video')}<h2 class="big">Choose a video</h2><p class="muted small">At least ${MIN_VIDEO_SECONDS / 60} minutes long.</p>
+    html = `<h2 class="big">Choose a video</h2><p class="muted small">At least ${MIN_VIDEO_SECONDS / 60} minutes long.</p>
       <label class="drop-card ${c.busy ? 'busy' : ''}"><input id="pick" class="file-input" type="file" accept="video/*" aria-label="Choose a video" ${c.busy ? 'disabled' : ''}>
         <span class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg></span>
         <strong>${c.busy ? 'Reading the video…' : 'Drop a video here'}</strong>
         ${c.busy ? '' : '<span class="muted small">or</span><span class="button primary">Choose a video</span>'}</label>
-      ${c.error ? `<p class="error" role="alert">${esc(c.error)}</p>` : ''}${actions(back, '')}`;
+      <p class="muted small">Relio saves your project and uploads the video to your account if it fits.</p>
+      ${c.error ? `<p class="error" role="alert">${esc(c.error)}</p>` : ''}${back}`;
+  } else if (c.step === 2 && !c.custom) {
+    html = `<p class="eyebrow">Video ready</p><h2 class="big">Make your Shorts</h2>
+      <p class="muted">Auto finds highlights, chooses clip lengths and styles the captions.</p>
+      ${summary}
+      <button class="button primary auto-create" data-create="auto" disabled>Make Shorts with Auto</button>
+      <button class="link" data-create="custom">Customize settings</button>
+      <button class="link back" data-create="different">← Choose a different video</button>`;
   } else if (c.step === 2) {
-    const m = c.media;
-    const problem = rangeProblem(c);
-    const usageNotice = firstAnalysisNotice(m.duration, state.usage);
-    const where = { entireVideo: 'the entire video', firstHalf: 'the first half', lastHalf: 'the last half', custom: 'the chosen range' }[c.region];
-    const many = c.count > 0 ? `up to ${c.count} distinct moments` : `up to about one distinct moment per minute (maximum ${Shorts.maxShorts(m.duration)})`;
-    const long = c.duration > 0 ? `of about ${c.duration} seconds` : 'as long as each story needs';
     html = `${eyebrow(2, 'Set up Shorts')}<h2 class="big">Choose your Short settings</h2>
-      ${usageNotice ? `<p class="notice small" role="status">${esc(usageNotice)} ${PLANS_ON ? '<a href="/app/settings/plan">See plans or buy minutes</a>.' : ''}</p>` : ''}
+      ${summary}
       <div class="panel">
         <div class="settings-row">
-          <label>How many <select id="short-count"><option value="0" ${c.count === 0 ? 'selected' : ''}>Auto</option>${Array.from({ length: Shorts.maxShorts(m.duration) }, (_, i) => i + 1).map((n) => `<option value="${n}" ${n === c.count ? 'selected' : ''}>${n} ${n === 1 ? 'Short' : 'Shorts'}</option>`).join('')}</select></label>
+          <label>How many <select id="short-count"></select></label>
           <label>Approx. length <select id="length">${LENGTHS.map(([v, t]) => `<option value="${v}" ${v === c.duration ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <label>Language <select id="language">${LANGUAGES.map((l) => `<option value="${l}" ${l === c.language ? 'selected' : ''}>${l === 'auto' ? 'Auto' : l}</option>`).join('')}</select></label>
           <label>Take clips from <select id="region">${Object.entries(REGION_TITLES).map(([k, t]) => `<option value="${k}" ${k === c.region ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         </div>
-        ${c.region === 'custom' ? `<div class="settings-row"><label>Start (minutes) <input id="from" type="number" min="0" step="any" value="${c.customStart}"></label>
-          <label>End (minutes) <input id="to" type="number" min="0" step="any" value="${c.customEnd}"></label></div>
-          <p class="muted small">${problem ? esc(problem) : `Analyze ${clock(c.customStart * 60)} to ${clock(c.customEnd * 60)} · ${clock((c.customEnd - c.customStart) * 60)} selected`}</p>` : ''}
+        ${c.region === 'custom' ? `<div class="settings-row"><label>Start (minutes) <input id="from" type="number" min="0" step="any" value="${Number.isFinite(c.customStart) ? c.customStart : ''}"></label>
+          <label>End (minutes) <input id="to" type="number" min="0" step="any" value="${Number.isFinite(c.customEnd) ? c.customEnd : ''}"></label></div>
+          ` : ''}
         <label>What should Relio look for? <span class="muted small">Optional</span>
           <input type="text" id="clip-focus" maxlength="160" placeholder="Funny reactions, pricing advice, a comeback…" value="${esc(c.focus ?? '')}" aria-describedby="focus-help"></label>
         <p id="focus-help" class="muted small">Relio AI prioritizes moments that match your topic. Leave blank for the strongest highlights overall.</p>
-        <p class="muted small">Relio will suggest ${many} ${long} in ${where}.</p></div>
-      ${actions('<button class="button ghost" data-create="different">← Back</button>', `<button class="button primary" data-create="next" ${problem ? 'disabled' : ''}>Next: Captions →</button>`)}`;
+      </div>
+      ${actions('<button class="button ghost" data-create="defaults">← Back to Auto</button>', '<button class="button primary" data-create="next">Next: Captions →</button>')}`;
   } else if (c.step === 3) {
     html = `${eyebrow(3, 'Choose captions')}<h2 class="big">Choose your captions</h2><p class="muted">You can change this for each Short later.</p>
       <div class="cards">${CAPTION_STYLES.map((s) => `<button class="choice ${s === c.style ? 'on' : ''}" data-style="${s}" aria-pressed="${s === c.style}"><canvas class="style-preview" data-preview="${s}" aria-hidden="true"></canvas><strong>${STYLE_TITLES[s]}</strong><span class="muted small">${STYLE_DETAILS[s]}</span></button>`).join('')}
@@ -907,37 +1016,46 @@ function renderCreate() {
   } else {
     html = `${eyebrow(4, 'Choose content type')}<h2 class="big">What kind of video is it?</h2><p class="muted">This tunes how Relio picks moments and frames them.</p>
       <div class="cards">${VIDEO_TYPES.map((t) => `<button class="choice ${t === c.videoType ? 'on' : ''}" data-type="${t}" aria-pressed="${t === c.videoType}"><strong>${VIDEO_TYPE_TITLES[t]}</strong><span class="muted small">${VIDEO_TYPE_DETAILS[t]}</span></button>`).join('')}</div>
-      ${actions(prev, '<button class="button primary" data-create="make">Make Shorts</button>')}`;
+      ${summary}
+      ${actions(prev, '<button class="button primary" data-create="make" disabled>Make Shorts</button>')}`;
   }
   $('#app').innerHTML = `<section class="create">${html}</section>`;
+  if (c.media && c.step > 1) updateRange(c);
   for (const canvas of document.querySelectorAll('[data-preview]')) stylePreview(canvas, canvas.dataset.preview);
   $('#pick')?.addEventListener('change', (event) => event.target.files[0] && chooseVideo(event.target.files[0]));
-  $('#short-count')?.addEventListener('change', (event) => { c.count = Number(event.target.value); renderCreate(); $('#short-count')?.focus(); });
-  $('#length')?.addEventListener('change', (event) => { c.duration = Number(event.target.value); renderCreate(); $('#length')?.focus(); });
+  $('#short-count')?.addEventListener('change', (event) => { c.count = Number(event.target.value); updateRange(c); });
+  $('#length')?.addEventListener('change', (event) => { c.duration = Number(event.target.value); });
   $('#region')?.addEventListener('change', (event) => { c.region = event.target.value; renderCreate(); $('#region')?.focus(); });
   $('#clip-focus')?.addEventListener('input', (event) => { c.focus = event.target.value; });
   $('#language')?.addEventListener('change', (event) => { c.language = event.target.value; });
   for (const [id, key] of [['#from', 'customStart'], ['#to', 'customEnd']]) {
-    $(id)?.addEventListener('change', (event) => { c[key] = event.target.value === '' ? NaN : Number(event.target.value); renderCreate(); $(id)?.focus(); });
+    $(id)?.addEventListener('input', (event) => { c[key] = event.target.valueAsNumber; updateRange(c); });
   }
 }
 
 async function createAction(action) {
   const c = state.create;
-  if (!c) return;
-  if (action === 'prev') c.step -= 1;
-  else if (action === 'next') c.step += 1;
+  if (!c || c.busy || state.task) return;
+  if (action === 'quote') return checkQuote(c);
+  if (action === 'custom') c.custom = true;
+  else if (action === 'defaults') Object.assign(c, autoSettings(), { custom: false, customEnd: defaultCustomEnd(c.media.duration) });
+  else if (action === 'prev') c.step -= 1;
+  else if (action === 'next') { if (rangeProblem(c)) return; c.step += 1; }
   else if (action === 'different') {
     // An import that never made Shorts leaves nothing behind.
-    if (c.project && c.project.segments.length === 0) await store.deleteProject(c.project);
+    if (c.project && c.project.segments.length === 0) {
+      await store.deleteProject(c.project);
+      releaseSources(c.project);
+      if (state.create !== c) return;
+    }
     Object.assign(c, { step: 1, project: null, media: null, error: '' });
-  } else if (action === 'make') {
+  } else if (action === 'make' || action === 'auto') {
+    if (!c.quote || c.quote.cost > c.quote.left || rangeProblem(c)) return;
     state.project = c.project;
-    makeShorts(c.media, {
+    return makeShorts(c.media, {
       count: c.count, duration: c.duration, region: c.region, videoType: c.videoType, captionStyle: c.style, language: c.language, focus: c.focus,
       customStart: c.customStart * 60, customEnd: c.customEnd * 60,
-    });
-    return;
+    }, c.quote);
   }
   renderCreate();
 }
@@ -1014,7 +1132,7 @@ async function showSettings(tab = state.settingsTab ?? 'account') {
         <div class="big-number"><b>${u ? Math.ceil(u.used) : '—'}</b><span>${u ? `of ${Math.floor(u.allowance)} minutes used` : state.session ? 'Usage is unavailable. Check your connection and try again.' : 'Sign in to see usage.'}</span></div>
         <div class="meter ${percent >= 85 ? 'warn' : ''}"><div style="width:${percent}%"></div></div>
         ${u ? `<p class="muted small">${Math.max(0, Math.floor(u.allowance - u.used))} minutes left.</p>` : ''}
-        <p class="muted small">${paid ? `Your plan includes ${plan.upload_minutes} minutes of video each month; the count starts again on the 1st.` : `The Free plan includes ${plan?.upload_minutes ?? 20} minutes of video each month; the count starts again on the 1st.`} A video you already used doesn't count again; making Shorts from it again uses half of its length.</p>
+        <p class="muted small">${paid ? `Your plan includes ${plan.upload_minutes} minutes of video each month; the count starts again on the 1st.` : `The Free plan includes ${plan?.upload_minutes ?? 20} minutes of video each month; the count starts again on the 1st.`} Re-analysis uses half the original charge, rounded up.</p>
       </div>
       ${email ? `<div class="box"><strong>Videos in the cloud</strong><p id="cloud-video-text">Checking…</p><div class="meter"><div id="cloud-video-bar"></div></div>
         <p class="muted small">Videos you add are saved to your account too, so a project opens on any device without choosing the file again. The same video is stored once, however many projects use it. When a new video doesn’t fit, Relio asks before deleting your oldest cloud videos. A video bigger than all your space stays on its device.</p>
@@ -1246,6 +1364,10 @@ const MIN_VIDEO_SECONDS = 3 * 60;
 
 async function importMedia(project, file, isCurrent = () => true) {
   const source = await openSource(file);
+  if (source.duration > 600 * 60) {
+    source.input.dispose();
+    throw new Error('Choose a video up to 10 hours long.');
+  }
   if (source.duration < MIN_VIDEO_SECONDS) {
     source.input.dispose();
     throw new Error(`This video is ${clock(source.duration)} long. Relio needs at least ${MIN_VIDEO_SECONDS / 60} minutes of video to find Shorts in it.`);
@@ -1552,13 +1674,26 @@ async function sameVideo(media, file) {
   return file.size === media.size;
 }
 
+// A cost lookup and cloud sync can ask for the same large file at once. Read and hash it only once.
+const pendingHashes = new Map();
+async function fingerprint(media, file) {
+  if (media.contentHash) return media.contentHash;
+  if (!pendingHashes.has(media.id)) {
+    const work = file.arrayBuffer().then(buffer => crypto.subtle.digest('SHA-256', buffer)).then(hex)
+      .finally(() => pendingHashes.delete(media.id));
+    pendingHashes.set(media.id, work);
+  }
+  media.contentHash = await pendingHashes.get(media.id);
+  return media.contentHash;
+}
+
 /** Gives every video of a project the fingerprint another device will check a re-added file against. */
 async function ensureHashes(project) {
   for (const media of project.media) {
     if (media.contentHash || media.size > 1.5e9) continue;
     const file = await store.loadFile(media.id);
     if (!file) continue;
-    media.contentHash = hex(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+    await fingerprint(media, file);
     await store.patch('projects', project.id, (record) => { const m = record.media.find((x) => x.id === media.id); if (m) m.contentHash = media.contentHash; });
   }
 }
@@ -1584,10 +1719,7 @@ async function serverKey(media) {
   if (media.contentHash) return media.contentHash;
   if (media.size <= 1.5e9) {
     const source = await sourceFor(media);
-    const digest = await crypto.subtle.digest('SHA-256', await source.file.arrayBuffer());
-    media.contentHash = hex(digest);
-    await persist();
-    return media.contentHash;
+    return fingerprint(media, source.file);
   }
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${media.name}|${Math.round(media.duration)}`)));
 }
@@ -1599,39 +1731,37 @@ const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).pa
 
 // MARK: Making Shorts
 
-async function makeShorts(media, options) {
+async function makeShorts(media, options, shown) {
   if (state.task) return;
   if (options.region === 'custom' && !(options.customEnd > options.customStart && options.customEnd <= media.duration + 0.5)) {
     return showError('Choose a range inside the video', 'The end of the range must come after its start and fall inside the video.');
   }
   if (!state.session) return renderGate();
   const project = state.project;
-  const task = beginTask('Preparing video…', project);
-  let key, minutes, check;
+  const task = beginTask('Checking your minutes…');
+  const c = state.create;
+  let quote;
   try {
-    key = await serverKey(media);
-    minutes = (await sourceFor(media)).duration / 60;
-    // Re-analyses are charged: the server says how many runs this video has had and what the next one costs.
-    const { data, error } = await db().rpc('my_reanalysis', { p_video: key });
-    // A server without re-analysis charging has no such function yet, so every run is a first run there.
-    if (error && error.code !== 'PGRST202') throw error;
-    check = error ? { runs: 0, charge: 0 } : { runs: data?.[0]?.runs ?? 0, charge: data?.[0]?.charge ?? 0 };
-  } catch (error) {
+    quote = await quoteAnalysis(db(), userId(), shown.key, media.duration);
+  } catch {
     endTask(task);
-    if (task.controller.signal.aborted) return;
+    if (task.controller.signal.aborted || state.create !== c) return;
     return showError('Relio couldn’t check your usage right now', 'Try again in a moment.', 'temporary');
   }
-  if (task.controller.signal.aborted || state.task !== task || state.project !== project) return;
+  if (task.controller.signal.aborted || state.task !== task) return;
   endTask(task);
-  if (check.runs === 0) return runShorts(media, options, key, minutes);
-  await refreshUsage();
-  if (state.project !== project || state.task) return;
-  const left = Math.max(0, (state.usage?.allowance ?? 0) - (state.usage?.used ?? 0));
-  if (check.charge > left) {
+  if (state.project !== project || state.create !== c || c.media !== media) return;
+  c.quote = quote;
+  renderQuote(c);
+  if (quote.cost > quote.left) {
     track('limit_reached');
-    return showError('Not enough minutes', `This re-analysis needs ${Math.floor(check.charge)} min, but you have ${Math.floor(left)} min left. Add minutes or choose a plan with a larger allowance.`, 'limit');
+    return showError('Not enough minutes', 'Check the updated cost and remaining minutes before trying again.', 'limit');
   }
-  confirmRerun(media, options, { key, minutes, check });
+  if (quote.runs > 0) return confirmRerun(media, options, { key: quote.key, minutes: media.duration / 60, check: { charge: quote.cost } });
+  if (quote.cost !== shown.cost) {
+    return showError('Your minute cost changed', 'Review the updated cost before making Shorts.');
+  }
+  return runShorts(media, options, quote.key, media.duration / 60);
 }
 
 function confirmRerun(media, options, usage) {
@@ -1654,6 +1784,7 @@ function confirmRerun(media, options, usage) {
 // A Retry reuses the run id, so the server doesn't count it as a new analysis of the video.
 async function runShorts(media, options, key, minutes, run = uuid()) {
   if (state.task || !state.project) return;
+  const account = userId();
   const project = state.project;
   let source;
   try { source = await sourceFor(media); }
@@ -1664,7 +1795,6 @@ async function runShorts(media, options, key, minutes, run = uuid()) {
   if (state.task || state.project !== project) return;
   const projectId = project.id;
   const task = beginTask('Preparing video analysis…', project);
-  showGames();
   const usedRanges = project.segments.filter((s) => s.mediaId === media.id).map((s) => ({ start: s.start, end: s.start + s.duration }));
   const saved = project.transcripts?.[media.id] ?? null;
   const configuration = {
@@ -1677,13 +1807,8 @@ async function runShorts(media, options, key, minutes, run = uuid()) {
   try {
     // The server refuses an over-limit run too; checking first spares a request that can't succeed.
     const { data: allowed } = await db().rpc('usage_allowed', { p_video: key, p_day: localDay(), p_minutes: minutes });
-    if (allowed === false) {
-      await refreshUsage();
-      const u = state.usage;
-      const left = u ? Math.max(0, u.allowance - u.used) : null;
-      throw new GeminiError('usageLimit', 429, left === null ? null
-        : `This video is ${Math.ceil(minutes)} min long, but you have ${Math.floor(left)} of your ${Math.floor(u.allowance)} minutes left. A video you already used doesn't count again. ${PLANS_ON ? 'Buy 100 extra minutes for this month, pick a bigger plan, or enter a promo code in Settings › Usage.' : 'Ask for a promo code to get more, then enter it in Settings › Usage.'}`);
-    }
+    if (task.controller.signal.aborted || state.task !== task || state.project !== project) return;
+    if (allowed === false) throw new GeminiError('usageLimit', 429);
     track('analysis_started', { length: lengthBucket(minutes) });
     started = true;
     const results = await Shorts.analyze(source, configuration, {
@@ -1752,9 +1877,13 @@ async function runShorts(media, options, key, minutes, run = uuid()) {
   } finally {
     // Started but no Shorts saved: say why, so the funnel shows failures apart from people who cancelled.
     if (started && !made) track(failed ? 'analysis_failed' : 'analysis_cancelled', { length: lengthBucket(minutes), ...(failed ? { reason: failed } : {}) });
-    // A run that was cancelled or failed before any Shorts were saved isn't a re-analysis: the server forgets it and refunds its
-    // minutes, so the next try starts like the first. Older servers lack the function; that only keeps the old charge.
-    if (!made) db()?.rpc('my_abandon_run', { p_video: key, p_run: run }).then(() => refreshUsage(), () => {});
+    // Abandoning a failed run refunds a repeat charge. A first reservation stays on the video,
+    // so refresh the estimate for a retry without charging for that reservation twice.
+    if (!made && account === userId()) db()?.rpc('my_abandon_run', { p_video: key, p_run: run }).then(() => {
+      if (account !== userId()) return;
+      if (state.screen === 'create' && state.create?.media === media && !state.task) checkQuote(state.create);
+      return refreshUsage();
+    }, () => {});
   }
 }
 
@@ -1783,7 +1912,7 @@ function reportGenerationError(error, retry) {
     if (cause.failure === 'noStrongClips' || cause.failure === 'noDistinctClips') return showError('No Shorts found', cause.message);
     if (cause.failure === 'musicVideo') return showError('This is a music video', cause.message);
     if (cause.failure === 'signIn' || cause.status === 401 || cause.status === 403) return showError('Check your sign-in', cause.message);
-    if (cause.failure === 'usageLimit') { track('limit_reached'); return showError('You’ve used this month’s minutes', cause.message, 'limit'); }
+    if (cause.failure === 'usageLimit') { track('limit_reached'); return showError('Not enough minutes', cause.message, 'limit'); }
     if (cause.failure === 'request' && [429, 500, 502, 503, 504, 546].includes(cause.status)) return showError('Relio AI is unavailable right now', cause.message, 'temporary', retry);
   }
   if (error instanceof ShortMakerError) return showError('Couldn’t make Shorts', error.message);
@@ -1824,18 +1953,19 @@ async function cancelTask({ goHome = true } = {}) {
   if (!project || project.segments.length > 0) { if (state.screen === 'games') leaveGames(); return; }
   closeGames();
   await store.deleteProject(project);
-  for (const media of project.media) state.sources.delete(media.id);
+  releaseSources(project);
   requestSync(0);
   if (goHome) showHome();
 }
 
-// "Play while you wait": loaded when a run starts, so its code never delays the page or the AI step.
+// Games load only after an explicit request.
 // The games fill the screen at /app/games; the progress card stays in the bottom-right corner.
 let games = null;
 async function showGames() {
+  const task = state.task;
   const { mountGames } = await import('./games/panel.js').catch(() => ({}));
   // The run may have finished or been cancelled while the panel loaded.
-  if (!mountGames || !state.task?.project) return;
+  if (!mountGames || !task?.project || state.task !== task) return;
   closeGames();
   setScreen('games');
   setUrl('/app/games');
@@ -1923,6 +2053,10 @@ function renderTask() {
   const host = $('#progress');
   if (!host) return;
   const task = state.task;
+  const creating = Boolean(task && state.screen === 'create');
+  host.classList.toggle('analysis-progress', creating);
+  const setup = $('#app .create');
+  if (setup) setup.hidden = creating;
   host.hidden = !task;
   // The games panel sits just above the progress card.
   document.documentElement.style.setProperty('--progress-h', task ? `${host.offsetHeight + 12}px` : '0px');
@@ -1930,14 +2064,17 @@ function renderTask() {
   // Export updates this every frame; rebuilding the card each time would swallow clicks on Cancel.
   if (!host.querySelector('.progress-card')) {
     host.innerHTML = `<div class="card progress-card" role="status">
+      <h2>Making your Shorts</h2>
       <strong></strong>
-      <div class="bar"><div></div></div>
+      <div class="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><div></div></div>
       <span class="muted small eta"></span>
       <div class="row progress-actions"><button class="button primary" data-action="games" hidden>Play while you wait</button>
       <button class="button ghost" data-action="cancel">Cancel</button></div>
     </div>`;
   }
   host.querySelector('strong').textContent = task.stage;
+  if (task.progress == null) host.querySelector('.bar').removeAttribute('aria-valuenow');
+  else host.querySelector('.bar').setAttribute('aria-valuenow', Math.round(task.progress * 100));
   host.querySelector('.bar > div').style.width = `${Math.round((task.progress ?? 0) * 100)}%`;
   host.querySelector('.eta').textContent = leftText(secondsLeft(task)) || 'Estimating time left…';
   host.querySelector('[data-action="games"]').hidden = !task.project || state.screen === 'games';
@@ -2421,8 +2558,9 @@ async function saveFile(folder, blob, name, signal) {
 
 async function recordExport(count, seconds, quality) {
   try {
-    await db().from('exports').insert({ user_id: userId(), short_count: count, seconds, quality });
-  } catch { /* stats only; the export itself succeeded */ }
+    const { error } = await db().from('exports').insert({ user_id: userId(), short_count: count, seconds, quality });
+    if (error) console.warn('Export statistics could not be saved.', error.code);
+  } catch { console.warn('Export statistics could not be saved.'); }
 }
 
 function download(blob, name) {
@@ -2483,7 +2621,7 @@ document.addEventListener('click', async (event) => {
 
 document.addEventListener('click', async (event) => {
   const choice = event.target.closest('[data-create],[data-style],[data-type]');
-  if (choice && state.create && state.task && !(await confirmStop())) return;
+  if (choice && state.create && state.task) return;
   if (choice && state.create) {
     if (choice.dataset.create) await createAction(choice.dataset.create);
     else {

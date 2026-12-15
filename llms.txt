@@ -1,27 +1,21 @@
 # Relio Clips
 
-> Relio Clips turns long videos into vertical Shorts with captions. It runs in the browser at https://relioclips.com/app, with nothing to install; desktop apps also exist. Relio AI finds moments that stand on their own; you review them, adjust captions and framing, and export MP4s. Captions are written in the language spoken in the video.
+> Relio turns long recordings and live streams into vertical Shorts with captions. Creators can review the selected moments, edit the words and framing, and export files from a computer browser.
 
-- Who it's for: creators, podcasters and streamers who want short-form clips from long recordings.
-- Web app: the Free plan gets 20 minutes of video a month (720p, watermark); paid plans Tier 1 €9, Creator €25 and Studio €99 a month add minutes, 1080p and 4K exports and no watermark; projects sync across devices. Works in current Chrome, Edge, Safari and Firefox on a computer.
-- Desktop apps: macOS 14 or later on Apple Silicon (sign in, same plan). Windows and Linux builds use your own Gemini API key and have not yet been tested on real devices.
-- Access: sign up at https://relioclips.com/signup. Pay and cancel anytime from Settings › Plan; card payments by WayForPay.
-- Review every Short before publishing.
+- [Sample editor](https://relioclips.com/sample) lets anyone edit and export a prepared podcast, gameplay or Ukrainian explainer clip. It needs no account or AI minutes. See the [footage credits and licenses](https://relioclips.com/assets/samples/credits.txt).
+- [Make Shorts](https://relioclips.com/app/create) from a video or [start live clipping](https://relioclips.com/app/live/new) from Twitch or Kick. Sign in to work on your own footage.
+- [Plans](https://relioclips.com/pricing) include 20 video minutes per month and watermarked 720p exports on Free. Paid plans start at €9 per month with 150 minutes and exports up to 4K without a watermark, where supported.
+- Projects sync to the account, including source videos when there is space. Inactive projects expire after 1 to 7 days depending on the plan. Save exports you want to keep.
 
 ## Pages
 
-- [Home](https://relioclips.com/): Overview of Relio and what it makes.
-- [Features](https://relioclips.com/features): Finding complete stories, reframing for vertical video, and caption styles.
-- [How it works](https://relioclips.com/how-it-works): The three steps from a long recording to a finished Short.
-- [Web app](https://relioclips.com/app): Make Shorts in the browser.
-- [Sign up](https://relioclips.com/signup): Create a free account.
-- [Download](https://relioclips.com/download): Installers for macOS, Windows and Linux.
-- [FAQ](https://relioclips.com/faq): Answers about plans, privacy, editing and getting started.
-- [About](https://relioclips.com/about): What Relio is and who it's for.
-
-## Optional
-
-- [Changelog](https://relioclips.com/changelog): What changed in each release.
-- [Privacy](https://relioclips.com/privacy): What stays on your computer and what is sent for AI processing.
-- [Terms](https://relioclips.com/terms): Terms of use.
-- [Full text](https://relioclips.com/llms-full.txt): All main pages in one file.
+- [Home](https://relioclips.com/)
+- [Features](https://relioclips.com/features)
+- [How it works](https://relioclips.com/how-it-works)
+- [Sign up](https://relioclips.com/signup)
+- [FAQ](https://relioclips.com/faq)
+- [About](https://relioclips.com/about)
+- [Privacy](https://relioclips.com/privacy)
+- [Terms](https://relioclips.com/terms)
+- [Changelog](https://relioclips.com/changelog)
+- [Full text](https://relioclips.com/llms-full.txt)

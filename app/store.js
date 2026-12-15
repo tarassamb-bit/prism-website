@@ -1,5 +1,5 @@
 // Projects and their video files, kept in this browser's IndexedDB. Projects and folders are also copied to the account in the cloud
-// (see sync.js); videos never leave this device. Every project and folder carries four sync fields:
+// (see sync.js). Source videos are uploaded separately when cloud space allows. Each project and folder has four sync fields:
 //   owner      the account it belongs to (older ones have none until their account first syncs)
 //   dirty      true when it changed here since the last sync
 //   changedAt  when it last changed here, whatever the change (renames and moves don't touch `updated`)
@@ -237,10 +237,9 @@ export function deletionReached(kind, ids) {
 
 // MARK: Video files (device only)
 
-// Safari Private Browsing refuses to store any Blob in IndexedDB ("Error preparing Blob/File data to be stored in object store"),
-// so a video chosen or downloaded there could never be kept and the project never opened. Such a video is held in memory for
-// this tab instead: the project opens and works until the tab closes, which is all Private Browsing keeps anyway.
+// WebKit private sessions can reject Blobs in IndexedDB. Keep these files accessible in this tab.
 const memoryFiles = new Map();
+export const isTemporary = (id) => memoryFiles.has(id);
 export async function deleteFile(id) {
   await run('files', 'readwrite', (s) => s.delete(id));
   memoryFiles.delete(id);
@@ -250,8 +249,7 @@ export async function saveFile(id, file) {
     await run('files', 'readwrite', (s) => s.put(file, id));
     memoryFiles.delete(id);
   } catch (error) {
-    if (!/Blob\/File data/i.test(error?.message ?? '')) throw error;
-    console.warn('This browser won’t store videos (Safari Private Browsing?); keeping it for this tab only.', error);
+    if (!/Blob\/File data|BlobURLs are not yet supported/i.test(error?.message ?? '')) throw error;
     memoryFiles.set(id, file);
   }
 }
