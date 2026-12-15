@@ -1,23 +1,3 @@
-/* Timeline marks echo the playhead in the demo. */
-.timeline-ruler {
-  position: relative;
-  height: 19px;
-  border-top: 1px solid var(--border);
-  background:
-    repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px 80px) top left / 100% 100% no-repeat,
-    repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px 10px) top left / 100% 8px no-repeat;
-  color: color-mix(in srgb, var(--text2) 45%, transparent);
-}
-.timeline-ruler::after {
-  content: "";
-  position: absolute;
-  left: 44%;
-  top: -6px;
-  width: 15px;
-  height: 35px;
-  background: var(--live);
-  clip-path: polygon(0 0,100% 0,100% 30%,57% 47%,57% 100%,43% 100%,43% 47%,0 30%);
-}
 /* A movable 9:16 window on the sample video. The range thumb and crop share the same width. */
 .ways {
   display: grid;
