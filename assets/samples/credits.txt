@@ -1,5 +1,5 @@
-Relio Clips | Public sample editor
-https://relioclips.com/sample
+Relio Clips | Demo footage
+https://relioclips.com/
 
 Each example is an excerpt prepared from a longer video. Relio trimmed the
 source, normalized the sound, resized and transcoded the recording, and

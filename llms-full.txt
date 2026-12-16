@@ -28,20 +28,6 @@ Demo footage by Allan Mas / Pexels · Sample footage credits
 
 ---
 
-https://relioclips.com/sample
-
-# Sample editor
-
-Choose a prepared example and see the original recording alongside the vertical Short. Change the framing, edit timed captions and adjust the trim points. Reset restores the example. Edits stay in the current tab. The samples need no account or AI minutes.
-
-- Podcast from Daily Tech News Show, CC BY 4.0
-- Gaming from Sarah Northway, CC BY-SA 3.0
-- Ukrainian explainer from Wikimedia Ukraine, CC BY-SA 4.0, with music by Twin Musicom, CC BY 4.0
-
-Exports use the formats supported by the browser. Keep the credits and license with the clip when sharing. Full sources, edits and license links are available at https://relioclips.com/assets/samples/credits.txt.
-
----
-
 https://relioclips.com/features
 
 # Frame it. Style it.
@@ -96,7 +82,7 @@ https://relioclips.com/how-it-works
 
 ## Before your first Short
 
-Try the sample editor without signing up. For your own footage, sign in on a computer with an internet connection. Relio saves projects and source videos to your account and sends audio, transcripts and selected frames for AI processing. Your browser renders the final MP4. See how your data is used
+For your own footage, sign in on a computer with an internet connection. Relio saves projects and source videos to your account and sends audio, transcripts and selected frames for AI processing. Your browser renders the final MP4. See how your data is used
 
 ---
 
@@ -180,7 +166,7 @@ Create a free account, open Relio in your browser, and choose a video. See the t
 
 ### Do I need a Relio account?
 
-Try the sample editor without signing up. To make Shorts from your own video or a live stream, sign in to Relio in your browser. Create an account.
+To make Shorts from your own video or a live stream, sign in to Relio in your browser. Create an account.
 
 ### How much does Relio cost?
 
@@ -250,7 +236,7 @@ https://relioclips.com/privacy
 
 The browser stores local copies of projects and video files. Projects and folders sync automatically. When space allows, source videos also upload to the account. Settings › Usage shows which files are still only on this device. The browser renders exports locally.
 
-Analysis uses audio excerpts, transcripts, the optional topic for clip selection and sampled video frames. The sample editor uses prepared media and local edits. Public analytics exclude the words entered in the sample editor. Relio uses Supabase Auth and Resend for sign-in emails.
+Analysis uses audio excerpts, transcripts, the optional topic for clip selection and sampled video frames. Relio uses Supabase Auth and Resend for sign-in emails.
 
 See the privacy page for complete details about cloud storage, processing, analytics, session recording and account deletion.
 

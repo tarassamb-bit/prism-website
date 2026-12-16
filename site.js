@@ -20,7 +20,8 @@
     const destination = new URL(link.href, location.href);
     // Vercel cleanUrls serves /pricing for pricing.html, so compare paths without the extension.
     const page = (path) => path.replace(/\/$/, '/index').replace(/\.html$/, '');
-    const current = !destination.hash && destination.origin === location.origin && page(destination.pathname) === page(location.pathname);
+    const current = !destination.hash && destination.origin === location.origin && (page(destination.pathname) === page(location.pathname) ||
+      (destination.pathname === '/blog' && location.pathname.startsWith('/blog/')));
     if (current) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });

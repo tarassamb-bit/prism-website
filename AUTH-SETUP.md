@@ -27,7 +27,7 @@ The older phone URL remains valid for links already sent. Supabase falls back to
 
 Run [the read-only report](../supabase/rollout/funnel.sql) in the Supabase SQL editor for the last 30 days. First analyses and exports include people who started directly on a computer. Dividing those totals by deliveries would overstate what can be inferred about the phone handoff.
 
-- `demo_started` and `demo_finished` can include autoplay. `demo_engaged` counts an intentional action once per home page. `sample_opened`, `sample_edited` and `sample_exported` report the chosen example without its text.
+- `demo_started` and `demo_finished` can include autoplay. `demo_engaged` counts an intentional action once per home page.
 - `demo_email_sent` means Supabase accepted the OTP request. `demo_email_delivered` means a [signed Resend event](https://resend.com/docs/webhooks/verify-webhooks-requests) confirmed the recipient’s mail server accepted the message. Inbox placement and reading are unknown. The webhook only stores a digest of a random Resend message ID for deduplication. No addresses, message bodies or sign-in links are stored in analytics.
 - `handoff_arrived` indicates an authenticated visit to a marked link on a supported computer. `first_analysis_started` and `first_export` count once per account across video and live workflows. A live session start and a successful live download count respectively. Existing usage and export records seed the flags where available. Deleting the account also deletes its flags.
 - These are aggregate counts. There is no cross-device user identifier in the event stream. Browser events respect the live-domain and `?notrack` gates. Server delivery notifications are independent of browser telemetry.

@@ -219,7 +219,7 @@ export function drawFrame(ctx, sample, segment, sourceWidth, sourceHeight, time,
 }
 
 /**
- * Renders the Short to a Blob. The sample editor can also use VP9/Opus WebM on browsers without MP4 encoders.
+ * Renders the Short to a Blob.
  * The video's audio is kept unless the Short is muted.
  */
 export async function render(source, segment, options) {
@@ -229,8 +229,8 @@ export async function render(source, segment, options) {
     throw new ShortMakerError('invalidRange');
   }
   const {
-    Output, BufferTarget, Mp4OutputFormat, WebMOutputFormat, CanvasSource, AudioSampleSource, VideoSampleSink, AudioSampleSink,
-    EncodedAudioPacketSource, EncodedPacketSink, canEncodeVideo,
+    Output, BufferTarget, Mp4OutputFormat, CanvasSource, AudioSampleSource, VideoSampleSink, AudioSampleSink,
+    canEncodeVideo,
   } = await mediabunny();
   step('checking the video encoder');
   if (!(await canEncodeVideo(codec, { width, height, bitrate }).catch(() => false))) {
@@ -243,8 +243,7 @@ export async function render(source, segment, options) {
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d');
   const layers = elements(segment);
-  const webm = codec === 'vp9';
-  const format = webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' });
+  const format = new Mp4OutputFormat({ fastStart: 'in-memory' });
   const output = new Output({ format, target: new BufferTarget() });
   if (metadata.title || metadata.description) output.setMetadataTags({ title: metadata.title || undefined, description: metadata.description || undefined });
   // Safari's encoder in the default "quality" mode takes a few frames and then never answers; "realtime" encodes every frame.
@@ -253,12 +252,7 @@ export async function render(source, segment, options) {
   const videoSource = new CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2, ...(safari ? { latencyMode: 'realtime' } : {}) });
   output.addVideoTrack(videoSource, { frameRate: FPS });
   const keepAudio = segment.isMuted !== true && source.audio;
-  const audioCodec = webm ? 'opus' : 'aac';
-  // Only prepared samples opt in. Their sound is already in the output codec, so even browsers
-  // without WebCodecs AudioEncoder can copy it without a second lossy encode.
-  const copyAudio = options.copyAudio && keepAudio?.codec === audioCodec;
-  const audioSource = !keepAudio ? null : copyAudio ? new EncodedAudioPacketSource(audioCodec)
-    : new AudioSampleSource({ codec: audioCodec, bitrate: 160_000 });
+  const audioSource = keepAudio ? new AudioSampleSource({ codec: 'aac', bitrate: 160_000 }) : null;
   if (audioSource) output.addAudioTrack(audioSource);
   const count = Math.max(1, Math.round(segment.duration * FPS));
   const start = segment.start;
@@ -302,22 +296,7 @@ export async function render(source, segment, options) {
     while (next < count && previous) { await emit(previous, next); next++; }
     previous?.close(); previous = null;
     if (next === 0) throw new ShortMakerError('noVideo');
-    if (copyAudio) {
-      step('copying the sound');
-      const sink = new EncodedPacketSink(source.audio);
-      const decoderConfig = await source.audio.getDecoderConfig();
-      let first = true;
-      for await (const packet of sink.packets(await sink.getPacket(start) ?? undefined)) {
-        cancelled();
-        const timestamp = packet.timestamp - start;
-        if (timestamp < 0) continue;
-        if (timestamp >= segment.duration) break;
-        const duration = Math.min(packet.duration, segment.duration - timestamp);
-        await audioSource.add(packet.clone({ timestamp, duration }), first ? { decoderConfig } : undefined);
-        first = false;
-      }
-      if (first) throw new ShortMakerError('cannotExport', 'The clip has no audio packets.');
-    } else if (audioSource) {
+    if (audioSource) {
       step('adding the sound');
       const audioSink = new AudioSampleSink(source.audio);
       for await (const sample of audioSink.samples(start, start + segment.duration)) {
@@ -347,7 +326,7 @@ export async function render(source, segment, options) {
   } finally {
     previous?.close();
   }
-  return new Blob([output.target.buffer], { type: webm ? 'video/webm' : 'video/mp4' });
+  return new Blob([output.target.buffer], { type: 'video/mp4' });
 }
 
 /** The export settings for a chosen quality. */

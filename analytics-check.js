@@ -25,15 +25,14 @@ function page(url = 'https://relioclips.com/') {
   return { window, writes, claims, events };
 }
 
-test('demo interaction is separate from autoplay and sample exports never claim account milestones', async () => {
+test('demo interaction is separate from autoplay', async () => {
   const { window, writes, claims, events } = page();
   window.prismTrack('demo_started');
   window.prismTrack('demo_finished');
   window.prismDemoEngaged();
   window.prismDemoEngaged();
-  window.prismTrack('sample_exported', { sample: 'gameplay' });
   assert.equal(claims.size, 0);
-  assert.deepEqual(writes.map((w) => w.name), ['demo_started', 'demo_finished', 'demo_engaged', 'sample_exported']);
+  assert.deepEqual(writes.map((w) => w.name), ['demo_started', 'demo_finished', 'demo_engaged']);
   for (const action of ['live_started', 'analysis_started', 'clip_exported', 'live_downloaded']) window.prismTrack(action);
   await Promise.resolve();
   assert.deepEqual(events.filter((name) => name.startsWith('first_')), ['first_analysis_started', 'first_export']);

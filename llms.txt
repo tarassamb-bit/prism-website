@@ -2,7 +2,6 @@
 
 > Relio turns long recordings and live streams into vertical Shorts with captions. Creators can review the selected moments, edit the words and framing, and export files from a computer browser.
 
-- [Sample editor](https://relioclips.com/sample) lets anyone edit and export a prepared podcast, gameplay or Ukrainian explainer clip. It needs no account or AI minutes. See the [footage credits and licenses](https://relioclips.com/assets/samples/credits.txt).
 - [Make Shorts](https://relioclips.com/app/create) from a video or [start live clipping](https://relioclips.com/app/live/new) from Twitch or Kick. Sign in to work on your own footage.
 - [Plans](https://relioclips.com/pricing) include 20 video minutes per month and watermarked 720p exports on Free. Paid plans start at €9 per month with 150 minutes and exports up to 4K without a watermark, where supported.
 - Projects sync to the account, including source videos when there is space. Inactive projects expire after 1 to 7 days depending on the plan. Save exports you want to keep.

@@ -20,7 +20,6 @@ import { samplePlayer } from './sample-player.js';
     position: 'Положення вертикального кадру', caption: 'Текст субтитрів', reset: 'Скинути',
     offer: 'Більше часу', rate: 'від 9 € на місяць',
     paid: '150 хвилин відео, 25 годин стрімів та експорт без водяного знака.', compare: 'Порівняти тарифи',
-    trySample: 'Редагувати приклад',
   };
   if (uk) {
     $('#main').lang = 'uk';
@@ -51,11 +50,6 @@ import { samplePlayer } from './sample-player.js';
     },
   });
   const stop = player.pause;
-  function editorLinks() {
-    for (const link of document.querySelectorAll('[data-edit-sample]')) {
-      link.href = '/sample?clip=' + sample.id + '&style=' + edit.style + (workflow === 'live' ? '&workflow=live' : '');
-    }
-  }
   function showExample(item) {
     if (!item || sample === item) return;
     sample = item;
@@ -68,7 +62,6 @@ import { samplePlayer } from './sample-player.js';
     $('#demo-length').textContent = sourceClock(sample.original) + ' → ' + sourceClock(Math.round(edit.end - edit.start));
     $('#demo-credit').textContent = sample.author + ' · ' + sample.license;
     source.setAttribute('aria-label', sample.title);
-    editorLinks();
     player.load(item, sampleSegment(sample, edit), !reducedMotion);
   }
   stage.addEventListener('click', (event) => {
@@ -77,7 +70,6 @@ import { samplePlayer } from './sample-player.js';
   style.addEventListener('change', () => {
     edit.style = style.value;
     player.update(sampleSegment(sample, edit));
-    editorLinks();
   });
   audio.addEventListener('click', () => {
     source.muted = !source.muted;
@@ -118,8 +110,7 @@ import { samplePlayer } from './sample-player.js';
   let workflow = 'video';
   function selectSource(isLive, item = isLive ? samples.gameplay : defaultSample) {
     workflow = isLive ? 'live' : 'video';
-    if (sample === item) editorLinks();
-    else showExample(item);
+    showExample(item);
     const mode = isLive ? streams : videos;
     choices.forEach(button => button.setAttribute('aria-pressed', String(button.id === (isLive ? 'live' : 'video'))));
     title.textContent = mode.title;
@@ -153,7 +144,7 @@ import { samplePlayer } from './sample-player.js';
   // A deliberate demo action counts once. Autoplay and its loops never count.
   for (const type of ['click', 'input', 'change']) {
     document.addEventListener(type, (event) => {
-      if (event.target.closest('.source-choice, .cut-demo, .frame-lab, #try-form, [data-edit-sample]')) window.prismDemoEngaged?.();
+      if (event.target.closest('.source-choice, .cut-demo, .frame-lab, #try-form')) window.prismDemoEngaged?.();
     });
   }
   if (handoff) {

@@ -1,10 +1,10 @@
 # Relio in the browser
 
-The app is served at `/app/`. Run `node dev-server.js` in `UI/` and open http://localhost:4173/app/. The public sample editor at http://localhost:4173/sample uses prepared media and timed captions. It works without a sign-in or an AI request.
+The app is served at `/app/`. Run `node dev-server.js` in `UI/` and open http://localhost:4173/app/.
 
 - The website and app share a Supabase session. The phone handoff opens `/app/create` or `/app/live/new`. See [Auth and Resend setup](../AUTH-SETUP.md) for the redirect list, templates and delivery events.
 - [Create](create.js) shows a quote from `my_analysis_quote` before analysis. The chosen range determines the clip target. The server calculates the charge from the original recording and prior usage. The gateway checks and reserves minutes even if the estimate is stale.
-- The editor reads and renders video through WebCodecs and [Mediabunny](../vendor/MEDIABUNNY-LICENSE). Decoding, HEVC and 4K depend on the browser and device. The public samples offer MP4 and WebM sources and use the same framing, caption and rendering code.
+- The editor reads and renders video through WebCodecs and [Mediabunny](../vendor/MEDIABUNNY-LICENSE). Decoding, HEVC and 4K depend on the browser and device.
 - Audio excerpts and selected frames for analysis go through `/api/gemini` on the site or `/gateway` in development. The server holds the AI key.
 - IndexedDB holds local projects and files. Projects and folders sync to the signed-in account. Source videos upload separately when there is space. The daily server job expires projects according to plan. The browser displays the deadline and reconciles confirmed cloud deletions after a complete sync.
 

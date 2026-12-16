@@ -30,8 +30,10 @@
   <script src="/analytics.js" defer></script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script defer src="/_vercel/speed-insights/script.js"></script>
+  <link rel="stylesheet" href="/blog.css">
+  <script defer src="/blog.js"></script>
 </head>
-<body class="page-about page-blog">
+<body class="page-blog">
   <a class="skip-link" href="#main">Skip to content</a>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
@@ -58,6 +60,7 @@
         <a href="/pricing" data-billing>Pricing</a>
         
         <a href="/faq">FAQs</a>
+        <a href="/blog">Blog</a>
         <a href="/changelog">Changelog</a>
       </nav>
       <div class="header-actions">
@@ -68,21 +71,25 @@
     </div>
   </header>
   <main id="main">
-    <section class="page-hero container" data-lang="en" translate="no"><p class="eyebrow">BLOG</p><h1>Relio blog</h1><p>Guides and honest comparisons for turning long videos and streams into Shorts.</p></section>
-    <section class="page-hero container" data-lang="uk" lang="uk"><p class="eyebrow">БЛОГ</p><h1>Блог Relio</h1><p>Поради й чесні порівняння: як перетворювати довгі відео та стріми на Shorts.</p></section>
-    <section class="container post-list" data-lang="en" translate="no">
-      <a class="post-card" href="/blog/long-video-to-shorts"><time datetime="2026-12-16">16 December 2026</time><h2>How to turn a long video or podcast into Shorts</h2><p>Step by step from a podcast, interview or lecture to captioned vertical Shorts, and how to pick moments that work.</p></a>
-      <a class="post-card" href="/blog/twitch-stream-to-shorts"><time datetime="2026-12-16">16 December 2026</time><h2>How to turn a Twitch or Kick stream into Shorts automatically</h2><p>Clip Twitch and Kick highlights while you’re still live, plus tips for stream clips that get watched.</p></a>
-      <a class="post-card" href="/blog/vizard-alternatives"><time datetime="2026-12-16">16 December 2026</time><h2>Vizard alternatives in 2026: when to switch and when to stay</h2><p>When Vizard is still the right tool, and when Relio or OpusClip fits better.</p></a>
-      <a class="post-card" href="/blog/opus-clip-alternatives"><time datetime="2026-12-16">16 December 2026</time><h2>Best Opus Clip alternatives in 2026: an honest comparison</h2><p>Relio, OpusClip and Vizard side by side: free plans, prices, 4K, live streams, and where each one is the better pick.</p></a>
-    </section>
-    <section class="container post-list" data-lang="uk" lang="uk">
-      <a class="post-card" href="/blog/long-video-to-shorts"><time datetime="2026-12-16">16 грудня 2026</time><h2>Як перетворити довге відео чи подкаст на Shorts</h2><p>Крок за кроком від подкасту, інтерв’ю чи лекції до вертикальних Shorts із субтитрами, і як вибрати моменти, що працюють.</p></a>
-      <a class="post-card" href="/blog/twitch-stream-to-shorts"><time datetime="2026-12-16">16 грудня 2026</time><h2>Як автоматично перетворити стрім на Twitch чи Kick на Shorts</h2><p>Нарізайте найкращі моменти з Twitch і Kick, поки ви в ефірі, і поради для кліпів, які дивляться.</p></a>
-      <a class="post-card" href="/blog/vizard-alternatives"><time datetime="2026-12-16">16 грудня 2026</time><h2>Альтернативи Vizard у 2026 році: коли переходити, а коли залишитися</h2><p>Коли Vizard усе ще найкращий, а коли краще підходить Relio чи OpusClip.</p></a>
-      <a class="post-card" href="/blog/opus-clip-alternatives"><time datetime="2026-12-16">16 грудня 2026</time><h2>Найкращі альтернативи Opus Clip у 2026 році: чесне порівняння</h2><p>Relio, OpusClip і Vizard поруч: безплатні тарифи, ціни, 4K, стріми та коли кожен із них кращий.</p></a>
-    </section>
-  </main>
+<section class="library" data-lang="en" translate="no">
+    <h1>Relio blog</h1>
+    <p>Find the right moment, edit your Short and choose the tools that fit your workflow.</p>
+    <div class="filters" hidden><button type="button" data-filter="0" aria-pressed="true">All posts</button><button type="button" data-filter="1" aria-pressed="false">Guides</button><button type="button" data-filter="2" aria-pressed="false">Comparisons</button></div>
+    <div class="stories"><a class="story" data-kind="1" href="/blog/long-video-to-shorts">
+        <div class="cover podcast" aria-hidden="true"><img src="/assets/samples/podcast.jpg" alt=""><span></span><i></i></div><div><span class="byline"><b>Guide</b> · 2 min read</span><h2>How to turn a long video or podcast into Shorts</h2><p>Step by step from a podcast, interview or lecture to captioned vertical Shorts, and how to pick moments that work.</p></div></a><a class="story" data-kind="1" href="/blog/twitch-stream-to-shorts">
+        <div class="cover gameplay" aria-hidden="true"><img src="/assets/samples/gameplay.jpg" alt=""><span></span><i></i></div><div><span class="byline"><b>Guide</b> · 2 min read</span><h2>How to turn a Twitch or Kick stream into Shorts automatically</h2><p>Clip Twitch and Kick highlights while you’re still live, plus tips for stream clips that get watched.</p></div></a><a class="story" data-kind="2" href="/blog/vizard-alternatives">
+        <div class="cover versus Vizard" aria-hidden="true"><strong>Vizard</strong><span>vs</span><strong>Relio</strong></div><div><span class="byline"><b>Comparison</b> · 3 min read</span><h2>Vizard alternatives in 2026: when to switch and when to stay</h2><p>When Vizard is still the right tool, and when Relio or OpusClip fits better.</p></div></a><a class="story" data-kind="2" href="/blog/opus-clip-alternatives">
+        <div class="cover versus OpusClip" aria-hidden="true"><strong>OpusClip</strong><span>vs</span><strong>Relio</strong></div><div><span class="byline"><b>Comparison</b> · 2 min read</span><h2>Best Opus Clip alternatives in 2026: an honest comparison</h2><p>Relio, OpusClip and Vizard side by side: free plans, prices, 4K, live streams, and where each one is the better pick.</p></div></a></div>
+    <a class="credits" href="/assets/samples/credits.txt">Image credits and licenses</a></section><section class="library" data-lang="uk" lang="uk" translate="no">
+    <h1>Блог Relio</h1>
+    <p>Як знайти вдалий момент, змонтувати Short і вибрати інструменти для роботи.</p>
+    <div class="filters" hidden><button type="button" data-filter="0" aria-pressed="true">Усі статті</button><button type="button" data-filter="1" aria-pressed="false">Посібники</button><button type="button" data-filter="2" aria-pressed="false">Порівняння</button></div>
+    <div class="stories"><a class="story" data-kind="1" href="/blog/long-video-to-shorts">
+        <div class="cover podcast" aria-hidden="true"><img src="/assets/samples/podcast.jpg" alt=""><span></span><i></i></div><div><span class="byline"><b>Посібник</b> · 2 хв читання</span><h2>Як перетворити довге відео чи подкаст на Shorts</h2><p>Крок за кроком від подкасту, інтерв’ю чи лекції до вертикальних Shorts із субтитрами, і як вибрати моменти, що працюють.</p></div></a><a class="story" data-kind="1" href="/blog/twitch-stream-to-shorts">
+        <div class="cover gameplay" aria-hidden="true"><img src="/assets/samples/gameplay.jpg" alt=""><span></span><i></i></div><div><span class="byline"><b>Посібник</b> · 2 хв читання</span><h2>Як автоматично перетворити стрім на Twitch чи Kick на Shorts</h2><p>Нарізайте найкращі моменти з Twitch і Kick, поки ви в ефірі, і поради для кліпів, які дивляться.</p></div></a><a class="story" data-kind="2" href="/blog/vizard-alternatives">
+        <div class="cover versus Vizard" aria-hidden="true"><strong>Vizard</strong><span>vs</span><strong>Relio</strong></div><div><span class="byline"><b>Порівняння</b> · 2 хв читання</span><h2>Альтернативи Vizard у 2026 році: коли переходити, а коли залишитися</h2><p>Коли Vizard усе ще найкращий, а коли краще підходить Relio чи OpusClip.</p></div></a><a class="story" data-kind="2" href="/blog/opus-clip-alternatives">
+        <div class="cover versus OpusClip" aria-hidden="true"><strong>OpusClip</strong><span>vs</span><strong>Relio</strong></div><div><span class="byline"><b>Порівняння</b> · 2 хв читання</span><h2>Найкращі альтернативи Opus Clip у 2026 році: чесне порівняння</h2><p>Relio, OpusClip і Vizard поруч: безплатні тарифи, ціни, 4K, стріми та коли кожен із них кращий.</p></div></a></div>
+    <a class="credits" href="/assets/samples/credits.txt">Автори зображень і ліцензії</a></section>  </main>
   <footer class="site-footer">
     <div class="container footer-top">
       <div class="footer-brand">
