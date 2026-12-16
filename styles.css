@@ -733,3 +733,18 @@ html[lang=uk] [data-lang=en], html:not([lang=uk]) [data-lang=uk] { display: none
 #handoff .terms a { text-decoration: underline; text-underline-offset: 3px; }
 #handoff [hidden] { display: none; }
 #handoff-again { margin-top: 16px; }
+
+/* Blog: comparison tables and post list. */
+.prose .compare-wrap { overflow-x: auto; margin: 18px 0 8px; border: 1px solid var(--border); border-radius: 14px; }
+.prose .compare { font-size: 13px; min-width: 620px; }
+.prose .compare th, .prose .compare td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.5; color: var(--text2); }
+.prose .compare thead th { color: var(--text); font-weight: 600; }
+.prose .compare tbody th { color: var(--text); font-weight: 500; }
+.prose .compare tr:last-child > * { border-bottom: 0; }
+.prose .note { font-size: 12px; }
+.post-list { display: grid; gap: 14px; padding: 0 0 72px; max-width: 760px; }
+.post-card { display: block; border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px; background: var(--surface1); }
+.post-card:hover { border-color: var(--accent); }
+.post-card h2 { font-size: 21px; margin: 4px 0 8px; }
+.post-card p { color: var(--text2); font-size: 14px; line-height: 1.7; }
+.post-card time { font-size: 12px; color: var(--text2); }

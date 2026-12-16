@@ -100,7 +100,7 @@ window.relioI18n?.start({
   'One long video in. Many Shorts out.': 'Одне довге відео. Багато Shorts.',
   'Product': 'Продукт', 'Support': 'Підтримка', 'Company': 'Компанія', 'Changelog': 'Що нового', 'Download': 'Завантажити',
   'Help & FAQs': 'Допомога', 'Your account': 'Ваш акаунт', 'Send feedback': 'Надіслати відгук', 'Report a bug': 'Повідомити про помилку',
-  'About': 'Про нас', 'Terms of Service': 'Умови користування', 'Ordering & delivery': 'Замовлення та доставка', 'Refunds': 'Повернення коштів', 'Privacy': 'Конфіденційність',
+  'About': 'Про нас', 'Blog': 'Блог', 'Terms of Service': 'Умови користування', 'Ordering & delivery': 'Замовлення та доставка', 'Refunds': 'Повернення коштів', 'Privacy': 'Конфіденційність',
   'Open navigation': 'Відкрити меню', 'Close navigation': 'Закрити меню', 'Skip to content': 'Перейти до вмісту',
   // Home (home.js translates the rest)
   'Caption style': 'Стиль субтитрів', 'Highlight': 'Виділення', 'Bold': 'Жирний', 'Minimal': 'Мінімалізм',
@@ -556,7 +556,7 @@ window.relioI18n?.start({
   'Viral highlight': 'Вірусне виділення', 'Highlight box': 'Підсвічування', 'Bold caps': 'Жирні великі', 'One word': 'По слову', 'Podcast': 'Подкаст', 'Simple': 'Простий',
   'Top': 'Вгорі', 'Middle': 'Посередині', 'Bottom': 'Внизу', 'Medium': 'Середній', 'Large': 'Великий',
   // Page titles
-  'About — Relio Clips': 'Про нас — Relio Clips', 'Changelog — Relio Clips': 'Що нового — Relio Clips', 'Create your account — Relio Clips': 'Створіть акаунт — Relio Clips',
+  'About — Relio Clips': 'Про нас — Relio Clips', 'Blog — Relio Clips': 'Блог — Relio Clips', 'Best Opus Clip alternatives in 2026: an honest comparison — Relio': 'Найкращі альтернативи Opus Clip у 2026 році: чесне порівняння — Relio', 'Changelog — Relio Clips': 'Що нового — Relio Clips', 'Create your account — Relio Clips': 'Створіть акаунт — Relio Clips',
   'Dashboard — Relio Clips': 'Кабінет — Relio Clips', 'Download — Relio Clips': 'Завантаження — Relio Clips', 'Features — Relio Clips': 'Можливості — Relio Clips',
   'Help & FAQs — Relio Clips': 'Допомога й питання — Relio Clips', 'How it works — Relio Clips': 'Як це працює — Relio Clips', 'Page not found — Relio Clips': 'Сторінку не знайдено — Relio Clips',
   'Pricing — Relio Clips': 'Тарифи — Relio Clips', 'Privacy — Relio Clips': 'Конфіденційність — Relio Clips', 'Refunds and cancellation — Relio Clips': 'Повернення й скасування — Relio Clips',
