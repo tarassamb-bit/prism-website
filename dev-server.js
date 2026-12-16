@@ -87,8 +87,8 @@ const server = http.createServer(async (req, res) => {
   if (!process.env.WAYFORPAY_MERCHANT_ACCOUNT && (pathname === '/pricing' || pathname === '/pricing.html')) { res.statusCode = 307; res.setHeader('Location', '/app'); return res.end(); }
   // The web app has an address per screen (/app/settings/usage, /app/project/...): any of them without a file extension is the app.
   if (pathname === '/app' || (pathname.startsWith('/app/') && !path.extname(pathname))) file = '/app/index.html';
-  // Like Vercel, a folder serves its index.html (/app/ → app/index.html).
-  if (!path.extname(file) && fs.existsSync(path.join(root, file)) && fs.statSync(path.join(root, file)).isDirectory()) file = path.join(file, 'index');
+  // Like Vercel, a folder serves its index.html (/app/ → app/index.html), unless a same-named .html exists (/blog → blog.html).
+  if (!path.extname(file) && !fs.existsSync(path.join(root, file + '.html')) && fs.existsSync(path.join(root, file)) && fs.statSync(path.join(root, file)).isDirectory()) file = path.join(file, 'index');
   if (!path.extname(file)) file += '.html';
   const full = path.join(root, file);
   if (!full.startsWith(root + path.sep)) return notFound(res);
